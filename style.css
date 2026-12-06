@@ -3,3 +3,5 @@
 .suggestions{display:grid;gap:4px;max-height:240px;overflow:auto}.suggestions button{text-align:left;margin:0;white-space:normal}
 
 .map-expanded{height:75vh!important} @media(max-width:600px){input,select,textarea{font-size:16px} button{min-height:44px}}
+
+body[data-structure=bdsp]{--watermark:url(bdsp.jpg)}body[data-structure=ucrpd]{--watermark:url(ucrpd.jpg)}body[data-structure=tcec]{--watermark:url(tcec.jpg)}main{position:relative;isolation:isolate}main:before{content:"";position:fixed;inset:15% 0 5% 235px;background:var(--watermark,none) center/ min(65%,550px) auto no-repeat;opacity:var(--watermark-opacity,.07);pointer-events:none;z-index:-1}@media(max-width:700px){main:before{inset:15% 0 5%;background-size:80% auto}}
