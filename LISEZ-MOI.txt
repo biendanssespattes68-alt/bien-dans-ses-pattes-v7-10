@@ -8,3 +8,5 @@ Correction de sécurité V7.10 : l'écran Clients ne demande plus la colonne pri
 Révision publication test : récupération du mot de passe par lien Supabase (flux implicite), accès instructeur en lecture via RPC sécurisées clients/chiens/historiques. Les écrans de saisie pédagogique et les comptes clients ne sont pas encore implémentés. Les autres limites ci-dessus restent applicables. Les tests de connexion, récupération et synchronisation doivent être réalisés sur le site HTTPS. Ne pas attribuer de droits planning ou finance délégués avant audit des RPC correspondantes. Aucun dossier client dans cette archive.
 
 V7.16 : correction millisecondes/secondes pour ancienneté GPX, durées lisibles, vitesse moyenne, carte OpenStreetMap facultative via Leaflet. Connexion requise pour le fond. Aucun stockage GPX permanent.
+
+V7.17 : stockage privé GPX administrateur, réouverture et téléchargement. Migration Supabase préalable requise. Les fichiers remplacés ou uploads interrompus peuvent rester dans le stockage. Test réel requis.
