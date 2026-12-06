@@ -1,16 +1,1 @@
-V7.10 — première version connectée, à tester.
-Publier uniquement le contenu de ce dossier sur un hébergement HTTPS (GitHub Pages par exemple). Ne pas publier de sauvegarde clients ou de scripts SQL. Aucun nouveau script SQL nécessaire.
-Connexion avec le compte administrateur Supabase existant. Mot de passe jamais inclus. Session en mémoire : reconnexion après fermeture/rechargement. Actualiser pour récupérer les modifications de l'autre appareil. Aucun stockage hors ligne de dossiers.
-Fonctions : authentification, espaces administrateur, tableau de bord, clients, forfaits et décompte manuel, agenda en lecture. Les autres rubriques sont des emplacements réservés. Le décompte manuel ne crée pas de participation. Ne pas le cumuler avec un futur décompte automatique. Paiements, chiens, SMS, Reservio et accès clients non activés. Aucun test sur la base réelle effectué. Vérifier les droits avant ouverture à d'autres utilisateurs.
-
-Correction de sécurité V7.10 : l'écran Clients ne demande plus la colonne private_notes à l'API et ne l'affiche pas. Cette correction réduit l'exposition depuis cet écran mais ne remplace pas un audit des politiques RLS. Publication publique uniquement après vérification de toutes les politiques, des privilèges et des accès par rôle.
-
-Révision publication test : récupération du mot de passe par lien Supabase (flux implicite), accès instructeur en lecture via RPC sécurisées clients/chiens/historiques. Les écrans de saisie pédagogique et les comptes clients ne sont pas encore implémentés. Les autres limites ci-dessus restent applicables. Les tests de connexion, récupération et synchronisation doivent être réalisés sur le site HTTPS. Ne pas attribuer de droits planning ou finance délégués avant audit des RPC correspondantes. Aucun dossier client dans cette archive.
-
-V7.16 : correction millisecondes/secondes pour ancienneté GPX, durées lisibles, vitesse moyenne, carte OpenStreetMap facultative via Leaflet. Connexion requise pour le fond. Aucun stockage GPX permanent.
-
-V7.17 : stockage privé GPX administrateur, réouverture et téléchargement. Migration Supabase préalable requise. Les fichiers remplacés ou uploads interrompus peuvent rester dans le stockage. Test réel requis.
-
-V7.18 : sélection des tracés sur la carte, agrandissement, écart de distance et ancienneté fin-départ. Fond satellite non inclus. Aucun changement SQL.
-
-V7.19 : bilans administrateur, impression PDF A4 via navigateur, schéma GPX sans fond, signature manuelle. Aucune migration SQL.
+V7.21 — Partage GPX Android expérimental. Après déploiement, ouvrir la PWA, puis partager un fichier GPX depuis une autre application. Si la cible ne figure pas, le manifeste installé peut nécessiter une réinstallation. Les fichiers attendent localement (20 maximum, 2 Mo chacun), sans affectation automatique. Ouvrir une piste dans la bonne structure et choisir les fichiers, appliquer les mesures, enregistrer. Supabase inchangé. Import manuel conservé. Ne pas utiliser sur appareil partagé : boîte locale accessible aux administrateurs de cet appareil. Détection des doublons limitée aux fichiers identiques en attente.
