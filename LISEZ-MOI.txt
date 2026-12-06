@@ -3,3 +3,5 @@ V7.22 — Partage GPX Android expérimental. Après déploiement, ouvrir la PWA,
 V7.23 : Google Agenda en lecture seule dans Agenda, administrateur Bien dans ses pattes uniquement. Choisir le calendrier professionnel, afficher les 30 prochains jours. Rappels à moins de 24 h : numéro à saisir, SMS prérempli à valider sur Android. Aucun envoi automatique ni synchronisation en arrière-plan. Aucun secret OAuth dans le code. Jeton en mémoire uniquement. Déploiement sur la même origine GitHub Pages autorisée. Connexion Google réelle à tester après publication. Supabase et manifeste inchangés.
 
 V7.24 : détails Google, filtres indicatifs, association manuelle client et SMS. États des rappels en mémoire uniquement. Aucun transfert vers les autres structures ni écriture Google.
+
+V7.28 : nouvelle palette par structure, cartes et boutons modernisés, jauges de forfait. Aucun changement de base de données. Les réglages SMS V7.27 sont conservés.
