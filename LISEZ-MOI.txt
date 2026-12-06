@@ -12,3 +12,5 @@ V7.16 : correction millisecondes/secondes pour ancienneté GPX, durées lisibles
 V7.17 : stockage privé GPX administrateur, réouverture et téléchargement. Migration Supabase préalable requise. Les fichiers remplacés ou uploads interrompus peuvent rester dans le stockage. Test réel requis.
 
 V7.18 : sélection des tracés sur la carte, agrandissement, écart de distance et ancienneté fin-départ. Fond satellite non inclus. Aucun changement SQL.
+
+V7.19 : bilans administrateur, impression PDF A4 via navigateur, schéma GPX sans fond, signature manuelle. Aucune migration SQL.
