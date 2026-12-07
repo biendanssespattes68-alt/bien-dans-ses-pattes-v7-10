@@ -5,3 +5,5 @@ V7.23 : Google Agenda en lecture seule dans Agenda, administrateur Bien dans ses
 V7.24 : détails Google, filtres indicatifs, association manuelle client et SMS. États des rappels en mémoire uniquement. Aucun transfert vers les autres structures ni écriture Google.
 
 V7.28 : nouvelle palette par structure, cartes et boutons modernisés, jauges de forfait. Aucun changement de base de données. Les réglages SMS V7.27 sont conservés.
+
+V7.30 : intitulés élèves / adhérents selon structure ; forfaits et compteurs réservés à BDSP (tableau de bord, statistiques, agenda). Aucun changement SQL ni passerelle SMS.
