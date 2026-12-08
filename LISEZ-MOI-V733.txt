@@ -1,0 +1,1 @@
+Version de test : espace client en lecture seule. Ne pas publier en production avant tests. Modules galerie téléchargement, partenaires, documents officiels, anniversaires, création instructeur et gestion des comptes non intégrés. Suivi et certifications bloqués pour comptes multi-structures en attendant RPC filtrées. Formulaire V733 inclus. Sauvegarder la V732 avant déploiement.
