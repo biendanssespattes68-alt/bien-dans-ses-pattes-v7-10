@@ -24,6 +24,10 @@ async function chargerDocuments(){
  }catch{liste.textContent='Impossible de charger les documents. Rechargez la page avant de poursuivre.';}
 }
 if(!Object.hasOwn(noms,structure)){form.hidden=true;message.textContent='Lien de structure incorrect.';}else{
+ const logo=document.getElementById('logo-structure');
+ logo.src={BDSP:'bdsp.jpg',UCRPD:'ucrpd.jpg',TCEC:'tcec.jpg'}[structure];
+ logo.alt='Logo '+noms[structure];
+ logo.hidden=false; logo.style.display='block';
  document.getElementById('titre').textContent='Inscription — '+noms[structure];
  for(const [name,label,type,required] of [['nom','Nom','text',true],['prenom','Prénom','text',true],['email','E-mail','email',true],['telephone','Téléphone','tel',true],['date_naissance','Date de naissance','date',true],['adresse','Adresse','text'],['code_postal','Code postal','text'],['ville','Ville','text'],['nom_chien','Nom du chien','text'],['race_chien','Race','text'],['sexe_chien','Sexe du chien','text'],['naissance_chien','Naissance du chien','date'],['experience','Expérience','text'],['commentaires','Commentaires','text']]){const l=document.createElement('label');l.textContent=label;const i=document.createElement('input');i.name=name;i.type=type;i.required=!!required;i.maxLength=255;if(type==='date'){i.min='1900-01-01';i.max=new Date().toISOString().slice(0,10);}l.append(i);document.getElementById('champs').append(l);}
  chargerDocuments();
