@@ -31,7 +31,7 @@ async function gallery(c,s,g){
    if(!value){notice('Indique le motif du signalement.');reason.focus();return;}
    send.disabled=true;cancel.disabled=true;
    try{
-    await api('media_reports','POST',{media_id:m.id,reason:value,details:details.value.trim()||null});
+    await api('media_reports','POST',{media_id:m.id,reason:value,details:details.value.trim()||null},'return=minimal');
     notice('Signalement envoyé. Il est transmis à l’administrateur.');
     await refresh();
    }catch(error){notice('Échec du signalement : '+error.message);send.disabled=false;cancel.disabled=false;}

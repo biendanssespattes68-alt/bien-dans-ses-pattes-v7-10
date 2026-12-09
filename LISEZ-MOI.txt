@@ -9,3 +9,7 @@ V7.28 : nouvelle palette par structure, cartes et boutons modernisés, jauges de
 V7.30 : intitulés élèves / adhérents selon structure ; forfaits et compteurs réservés à BDSP (tableau de bord, statistiques, agenda). Aucun changement SQL ni passerelle SMS.
 
 V7.32 TEST : intégration RPC, rapprochement manuel, QR local par structure, clé Turnstile corrigée. Déployer tous les fichiers ensemble sur la même URL. Tester avant usage réel. Chien homonyme et correspondance inactive bloqués côté serveur. Ancienne validation directe à verrouiller après test. Aucun changement SMS, Agenda ou GPX dans ce ZIP.
+
+
+V7.36.3 — Correctif du signalement
+L’envoi d’un signalement utilise maintenant Prefer: return=minimal. Cela évite de demander la relecture immédiate de la ligne insérée, qui était refusée par la politique SELECT RLS. Aucun changement de politique SQL n’est requis pour ce correctif.
