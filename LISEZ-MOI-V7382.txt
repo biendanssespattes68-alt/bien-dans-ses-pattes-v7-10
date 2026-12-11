@@ -1,0 +1,1 @@
+Version locale de test, port 8085. Ne pas envoyer avant adaptation du serveur. Renvoi non implémenté. Association après confirmation. Mise en page du formulaire corrigée à vérifier.

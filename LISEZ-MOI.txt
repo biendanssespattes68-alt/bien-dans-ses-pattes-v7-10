@@ -13,3 +13,5 @@ V7.32 TEST : intégration RPC, rapprochement manuel, QR local par structure, cl�
 
 V7.36.3 — Correctif du signalement
 L’envoi d’un signalement utilise maintenant Prefer: return=minimal. Cela évite de demander la relecture immédiate de la ligne insérée, qui était refusée par la politique SELECT RLS. Aucun changement de politique SQL n’est requis pour ce correctif.
+
+V7.38 test : centre de notifications interne, filtre par structure, actualisation 30 secondes, lecture individuelle et collective. Aucun changement SQL. Pas de push. Tester avec le compte fictif avant déploiement.

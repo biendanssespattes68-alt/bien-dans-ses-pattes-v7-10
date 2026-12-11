@@ -1,0 +1,1 @@
+V7.38.1 — test intermédiaire uniquement. Gestion du fragment invite et vérification manuelle du statut. Aucun bouton d’envoi actif. Ne pas publier avant tests et sécurisation de la reprise.
