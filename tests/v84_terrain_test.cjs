@@ -27,7 +27,7 @@ const ctx=vm.createContext({el,button,field,select,root,space,other,r,p,cl,dog,p
  v743Batch:async(t,k,ids,fields,scope)=>clone(tables[t].filter(x=>ids.includes(x[k])&&(!scope||x.space_id===space.id))),
  api:async(path,method,payload)=>{writes.push({path,method,payload:clone(payload)});if(method==='PATCH'){assert.ok(path.includes('space_id=eq.'+space.id)&&path.includes('session_id=eq.'+sid)&&path.includes('id=eq.'+pid));Object.assign(p,payload);return [clone(p)];}if(path==='rpc/validate_bdsp_attendance'){assert.equal(payload.p_participant_id,pid);if(payload.p_mode==='package'){assert.equal(payload.p_reference_id,passid);p.status='present';p.session_deducted=true;p.package_id=passid;pass.remaining_sessions--;}return true;}if(path==='training_records'){assert.equal(payload.participant_id,pid);assert.equal(payload.instructor_id,uid);const t={id:id(50),...payload};tables.training_records.push(t);return [clone(t)];}throw Error('Unexpected API');}
 });
-vm.runInContext(fs.readFileSync('terrain-v84.js','utf8'),ctx);
+for(const file of ['preparation-v85.js','terrain-v84.js'])vm.runInContext(fs.readFileSync(file,'utf8'),ctx);
 const run=x=>vm.runInContext(x,ctx);
 const btn=t=>find(root,n=>n.tagName==='button'&&n.textContent.includes(t));
 const load=async()=>{root.replaceChildren();await run('v84Terrain(root,space,generation)');};
@@ -44,8 +44,9 @@ const load=async()=>{root.replaceChildren();await run('v84Terrain(root,space,gen
  run('v84Selection={user:uid,space:space.id,day:v84Day(r.start_at),id:r.id}');
  await load();assert.equal(writes.length,0);assert.ok(root.textContent.includes('Chien non associé'));assert.ok(!root.textContent.includes('CHIEN INTERDIT'));
  assert.equal(btn('Présent · Pass'),undefined);
+ assert.ok(root.textContent.includes('Chien à associer / vérifier'));
  const choice=find(root,n=>n.tagName==='select');choice.value=did;
- await btn('Confirmer le binôme').onclick();assert.equal(writes.length,1);assert.deepEqual(writes[0].payload,{dog_id:did});assert.ok(writes[0].path.includes('dog_id=is.null'));assert.equal(pass.remaining_sessions,3);assert.ok(root.textContent.includes('Élève Fictif & Flair'));
+ await btn('Confirmer le binôme').onclick();assert.equal(writes.length,1);assert.deepEqual(writes[0].payload,{dog_id:did});assert.ok(writes[0].path.includes('dog_id=is.null'));assert.equal(pass.remaining_sessions,3);assert.ok(root.textContent.includes('Élève Fictif & Flair'));assert.ok(root.textContent.includes('Prêt à valider'));
  // Same session is now started; the RPC, not a balance PATCH, does the charging.
  r.start_at=new Date(now-300000).toISOString();r.end_at=new Date(now+3600000).toISOString();
  run('v84Selection={user:uid,space:space.id,day:v84Day(r.start_at),id:r.id}');
@@ -57,6 +58,6 @@ const load=async()=>{root.replaceChildren();await run('v84Terrain(root,space,gen
  await btn('Enregistrer la piste').onclick();assert.equal(writes.length,3);assert.equal(writes[2].path,'training_records');assert.equal(writes[2].payload.distance_meters,150);assert.equal(pass.remaining_sessions,2);assert.equal(writes[2].payload.training_date,run('v84Day(r.start_at)'));assert.ok(root.textContent.includes('Piste 1'));
  assert.throws(()=>run('v84TrailData({trail_number:1,distance_meters:3},r,p,uid,[{participant_id:p.id,trail_number:1}])'),/existe déjà/);
  assert.throws(()=>run('v84TrailData({trail_number:2,distance_meters:-2},r,p,uid,[])'),/Vérifie/);
- assert.match(fs.readFileSync('index.html','utf8'),/terrain-v84\.js\?v=8400[\s\S]*app\.js\?v=8400/);
+ assert.match(fs.readFileSync('index.html','utf8'),/terrain-v84\.js\?v=\d+[\s\S]*app\.js\?v=\d+/);
  console.log('PASS: mode terrain, date Paris, séparation structure/chien, association explicite, blocage avant séance, RPC unique, piste sans décompte et rejet doublon.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

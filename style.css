@@ -165,3 +165,18 @@ body[data-theme=dark] .v81-account-status[data-group=ready]{color:#8edcb0}body[d
 .v84-piste summary{cursor:pointer;font-weight:700;color:var(--deep)}
 .v84-piste label{display:block}.v84-piste input{display:block;width:100%;max-width:none;margin:4px 0 8px}
 @media(max-width:550px){.v84-terrain{gap:8px}.v84-terrain .card{padding:12px}.v84-filter{display:block}.v84-filter label{margin-top:10px}.v84-balances{grid-template-columns:repeat(2,minmax(0,1fr))}#content .v84-participant>button{display:block;width:100%;margin:7px 0;min-height:46px}#content .v84-session{min-height:0}}
+
+/* V8.5 — field preparation and a contextual student dossier */
+.v85-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,115px),1fr));gap:8px;margin:12px 0}
+.v85-metrics>div{display:flex;flex-direction:column;gap:4px;padding:12px 10px;border:1px solid var(--line);border-radius:11px;background:var(--surface);min-width:0}
+.v85-metrics strong{font-size:1.55rem;font-variant-numeric:tabular-nums;line-height:1}.v85-metrics span{font-size:.82rem}
+.v85-metrics>div[data-state="check"]{border-left:4px solid #d3932b}.v85-metrics>div[data-state="ready"],.v85-metrics>div[data-state="present"]{border-left:4px solid #41936e}
+.v85-warning{border-left:3px solid #d3932b;padding:7px 10px;background:var(--soft);border-radius:6px;line-height:1.4}.v85-muted{font-size:.86rem;opacity:.82}
+.v85-filters{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 12px}.v85-filters>span{font-size:.86rem;font-weight:650;margin-right:4px}
+#content .v85-filters button,#content .v85-tool{background:var(--panel);color:var(--deep);border:1px solid var(--line);margin:0;padding:8px 11px;font-size:.86rem}
+#content .v85-filters button[data-selected="true"]{background:var(--soft);border:2px solid var(--accent)}
+.v85-participant-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0 12px}.v85-state{flex-basis:100%;margin:0}
+.v85-last{flex-basis:100%;order:5;overflow-wrap:anywhere}.v85-last:empty{display:none}.v85-last:not(:empty){border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:12px}
+.v85-last p,.v85-goal p{white-space:pre-wrap;margin:6px 0}.v85-goal{border-left:3px solid var(--accent);padding:8px 10px;background:var(--soft);border-radius:8px}
+.v84-participant[hidden]{display:none!important}
+@media(max-width:550px){.v85-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.v85-metrics>div{padding:10px 6px}.v85-metrics span{font-size:.75rem}.v85-filters>span{flex-basis:100%}}

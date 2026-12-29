@@ -113,6 +113,8 @@ async function v84Terrain(c,s,g){
   if(r.status!=='planned')el('p','Séance '+v743Label(r.status).toLowerCase()+' : aucune validation disponible.',head);
   else if(!v84Started(r))el('p','Préparation possible. Les présences et décomptes sont disponibles à partir du début de la séance.',head);
   button(head,'Actualiser la séance',()=>load());button(head,'Agenda complet',()=>{current='Agenda';return render()});
+  const preparation=typeof v85Prepare==='function'?v85Prepare(head,data,active):null;
+  const staffFilter=preparation?v85Filter(detail,preparation,active):null;
   const fresh=async p=>{if(!active())throw Error('Séance changée.');const newest=await v84LoadDetail(s,id);if(!active())throw Error('Séance changée.');const x=v84Context(newest,p.id);if(!v84Same(x.p,p)||x.r.status!==r.status||x.r.start_at!==r.start_at||x.r.activity!==r.activity)throw Error('Données modifiées ailleurs. Actualise la séance.');return {newest,...x};};
   async function mutate(p,action,success){
    if(!active())return;
@@ -127,6 +129,8 @@ async function v84Terrain(c,s,g){
    const card=el('article',null,detail);card.className='card v84-participant';
    const row=el('div',null,card);row.className='v84-team';
    el('h3',name+(dog?' & '+dog.name:''),row);v743Badge(row,v743Label(p.status),p.status==='present'?'valid':'neutral');
+   staffFilter?.register(card,p);
+   if(typeof v85ParticipantTools==='function')v85ParticipantTools(card,s,data,p,active);
    if(!dog)el('p','Chien non associé',card);
    const activeDogs=data.dogs.filter(d=>v84ActiveDog(p,client,d));
    if(v84CanAssociate(r,p,client)){
