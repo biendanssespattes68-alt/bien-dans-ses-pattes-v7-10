@@ -67,6 +67,6 @@ const renderHome=()=>vm.runInContext('v83RenderHome(root,space,profiles,generati
  root.replaceChildren();selected='bdsp';ctx.generation++;let release;delayTraining=new Promise(r=>release=r);const old=renderHome();
  await new Promise(r=>setImmediate(r));ctx.generation++;selected='ucrpd';root.replaceChildren();release();assert.equal(await old,false);assert.equal(root.textContent,'');
  assert.match(vm.runInContext('v83TimeRange("2026-12-29T14:00:00Z","2026-12-29T15:00:00Z")',ctx),/15:00 – 16:00/);
- const index=fs.readFileSync('index.html','utf8');assert.ok(index.indexOf('student-v83.js')<index.indexOf('app.js?v=8300'));
+ const index=fs.readFileSync('index.html','utf8');assert.ok(index.indexOf('student-v83.js')<index.indexOf('app.js?v='));
  console.log('PASS: espace élève consolidé, tri des séances, photos privées et édition différée, PDF direct, historique Paris, isolation multi-structure, panne partielle, reprise et réponse obsolète.');
 })().catch(err=>{console.error(err);process.exitCode=1;});

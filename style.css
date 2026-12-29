@@ -144,3 +144,24 @@ body[data-theme=dark] .v81-account-status[data-group=ready]{color:#8edcb0}body[d
 .v83-training .v82-progress-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
 .v83-training .v82-progress-filters{gap:6px}.v83-training .v82-progress-filters label{min-width:115px}
 @media(max-width:550px){.v83-home{gap:12px}.v83-hero{padding:14px}.v83-hero-intro{gap:12px;margin-bottom:12px}.v83-avatar-person{width:62px;height:62px;font-size:1.3rem}.v83-panel{padding:12px;border-radius:15px}.v83-home-grid{gap:12px;grid-template-columns:minmax(0,1fr)}.v83-section-head{margin-bottom:10px}.v83-appointment-title,.v83-cert-head{align-items:flex-start}}
+
+/* V8.4 — readable, touch-first field workflow */
+.v84-terrain{display:grid;gap:12px;min-width:0}.v84-terrain .card{margin:0 0 12px;min-width:0;overflow-wrap:anywhere}
+.v84-filter{display:flex;flex-wrap:wrap;align-items:end;gap:10px}.v84-filter label{flex:1;min-width:160px}.v84-filter input{display:block;width:100%;margin-top:5px}
+.v84-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#content .v84-actions button{margin:0}
+.v84-sessions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px}
+#content .v84-session{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:6px;margin:0;padding:14px;background:var(--panel);color:var(--deep);border:1px solid var(--line);border-radius:14px;min-height:100px;white-space:normal;line-height:1.35}
+#content .v84-session[data-selected="true"]{border:2px solid var(--accent);background:var(--soft)}
+.v84-session span{font-size:.86rem}.v84-heading h3,.v84-team h3{margin:0 0 6px}.v84-heading{border-left:4px solid var(--accent)}
+.v84-team{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.v84-balances{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:7px;margin:12px 0}
+.v84-balances>div{display:flex;flex-direction:column;gap:4px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
+.v84-balances strong{font-size:1.45rem;font-variant-numeric:tabular-nums}.v84-balances span,.v84-balances small{font-size:.85rem}
+.v84-balances>div[data-low="true"]{border-left:4px solid #d3932b}
+#content .v84-positive{background:#236849;color:#fff;min-height:46px}
+#content .v84-secondary{background:var(--panel);color:var(--deep);border:1px solid var(--line)}
+.v84-piste{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.v84-piste summary{cursor:pointer;font-weight:700;color:var(--deep)}
+.v84-piste label{display:block}.v84-piste input{display:block;width:100%;max-width:none;margin:4px 0 8px}
+@media(max-width:550px){.v84-terrain{gap:8px}.v84-terrain .card{padding:12px}.v84-filter{display:block}.v84-filter label{margin-top:10px}.v84-balances{grid-template-columns:repeat(2,minmax(0,1fr))}#content .v84-participant>button{display:block;width:100%;margin:7px 0;min-height:46px}#content .v84-session{min-height:0}}
