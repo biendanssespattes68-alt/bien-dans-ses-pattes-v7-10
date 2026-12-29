@@ -43,7 +43,7 @@ const ev=source=>vm.runInContext(source,context);
  context.api=async()=>{context.generation=4;return [{space_id:'foreign',client_id:'foreign'}];};
  await ev('v82PersonalTraining(root,scope,3,allowed)');
  const index=fs.readFileSync('index.html','utf8');
- assert.ok(index.indexOf('progression-v82.js')>=0&&index.indexOf('progression-v82.js')<index.indexOf('app.js?v=8200'));
+ assert.ok(index.indexOf('progression-v82.js')>=0&&index.indexOf('progression-v82.js')<index.indexOf('app.js?v='));
  assert.equal(calls,1);
  console.log('PASS: progression chiffrée, mesures partielles, séances distinctes, contrôles AMI, cloisonnement élève et contexte obsolète.');
 })().catch(err=>{console.error(err);process.exitCode=1;});
