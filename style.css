@@ -73,3 +73,20 @@ body[data-theme=dark] #content .v8-stat{background:var(--panel)}
 .v8-overview-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:12px}
 .v8-overview-grid .card{margin:0;display:flex;flex-direction:column;align-items:flex-start}
 .v8-overview-grid .card>div{flex:1;width:100%}.v8-overview-grid .card h3{margin-top:0;font-size:1.04rem}.v8-overview-grid .card p{margin:6px 0 12px}.v8-overview{margin-bottom:16px}
+
+/* V8.1 — registre des accès élèves */
+.v81-account-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:12px 0}
+#content .v81-metric{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;margin:0;padding:13px 10px;min-height:84px;gap:6px;border-radius:13px;background:var(--panel);color:var(--deep);text-align:left;border:1px solid var(--soft);border-top:3px solid #879a8c}
+#content .v81-metric[aria-pressed=true]{border:2px solid var(--accent);border-top-width:3px;background:var(--soft)}
+.v81-metric strong{font-size:1.55rem;font-variant-numeric:tabular-nums;line-height:1}.v81-metric span{font-size:.8rem;line-height:1.2}
+.v81-account-tools{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;align-items:end}
+.v81-account-tools input,.v81-account-tools select{display:block;width:100%;margin-top:5px;max-width:none}.v81-account-links{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.v81-account-links a{color:inherit;font-weight:650;overflow-wrap:anywhere}
+.v81-account-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
+#content .v81-account-card{margin:0;min-width:0;padding:16px;display:flex;flex-direction:column;overflow-wrap:anywhere}
+.v81-account-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:8px}.v81-account-head h3{margin:0;font-size:1.1rem;flex:1}
+.v81-account-status[data-group=ready]{color:#217247}.v81-account-status[data-group=action],.v81-account-status[data-group=pending]{color:#205d8b}.v81-account-status[data-group=registration],.v81-account-status[data-group=check]{color:#87551a}.v81-account-status[data-group=inactive]{color:#65717a}
+body[data-theme=dark] .v81-account-status[data-group=ready]{color:#8edcb0}body[data-theme=dark] .v81-account-status[data-group=action],body[data-theme=dark] .v81-account-status[data-group=pending]{color:#aad9ff}body[data-theme=dark] .v81-account-status[data-group=registration],body[data-theme=dark] .v81-account-status[data-group=check]{color:#f6cb90}body[data-theme=dark] .v81-account-status[data-group=inactive]{color:#b5c3c9}
+.v81-account-email{margin:9px 0 2px;font-size:.92rem}.v81-account-hint{margin:6px 0 10px;font-size:.88rem;line-height:1.4}.v81-account-dates p{margin:3px 0;font-size:.8rem}.v81-account-actions{display:flex;flex-wrap:wrap;gap:4px;margin-top:auto;padding-top:8px}.v81-account-controls{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}.v81-account-controls p{margin:5px 0;font-size:.88rem}
+#content .v81-dashboard-link strong{font-size:1.32rem;overflow-wrap:anywhere}
+@media(max-width:550px){.v81-account-tools{grid-template-columns:1fr;gap:0}.v81-account-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}

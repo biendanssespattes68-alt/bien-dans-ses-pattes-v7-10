@@ -71,6 +71,7 @@ function v743RenderMedia(parent,rows,dogs){v743List(parent,v743SortDate(rows,'ca
 function v743RenderAmi(parent,rows){v743List(parent,rows,(list,r)=>{const item=v743Item(list,'Adhésion AMI',v743Label(r.status),v743StatusValid(r.status));v743Line(item,'Numéro',r.membership_number);if(r.registration_date)v743Line(item,'Inscription',v742Date(r.registration_date));if(r.expiry_date)v743Line(item,'Expiration',v742Date(r.expiry_date));if(r.verified_at)v743Line(item,'Vérifié le',v742Timestamp(r.verified_at));},'Pas d’adhésion AMI enregistrée.');}
 async function v743OpenDossier(s,clientId){
  const user=session?.user?.id;if(!user||s.role!=='admin'||$('space').value!==s.slug||current!==modules[1]||!spaces.some(x=>x.id===s.id&&x.slug===s.slug&&x.role==='admin')){notice('Accès à la fiche non autorisé.');return;}
+ if(typeof v8ReleasePhotos==='function')v8ReleasePhotos();
  const g=++generation,c=$('content'),ctx={s,g,user,failed:0,live:()=>v743Live(s,g,user)};c.replaceChildren();
  const head=el('div',null,c);head.className='v743-dossier-header';const controls=el('div',null,head);controls.className='v743-controls';button(controls,'← Retour à la liste',render);button(controls,'Actualiser la fiche',()=>{void v743OpenDossier(s,clientId);});
  const title=el('h2','Fiche '+terminology(s).singular.toLowerCase(),head);el('p',s.name,head).className='v742-caption';notice('Chargement de la fiche…');
