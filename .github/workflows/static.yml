@@ -34,7 +34,13 @@ jobs:
         uses: actions/upload-pages-artifact@v4
         with:
           path: '.'
+          name: github-pages-${{ github.run_attempt }}
+
+      - name: Allow artifact indexing
+        run: sleep 12
 
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
