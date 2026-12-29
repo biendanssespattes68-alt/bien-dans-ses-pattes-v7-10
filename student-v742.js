@@ -95,7 +95,7 @@ async function v742RenderCertifications(c,s,own,profiles,g){
   if(row.result==='passed'){if(row.has_pdf){if(row.pdf_added_at)el('p','PDF déposé le '+v742Timestamp(row.pdf_added_at),card).className='v742-caption';button(card,'Ouvrir / imprimer le PDF',()=>v742Download(s,row,true));button(card,'Télécharger le PDF',()=>v742Download(s,row));}else el('p','Certificat obtenu — PDF non déposé.',card);}
  }
 }
-function v742AdminCertificate(parent,s,row){
+function v742AdminCertificate(parent,s,row,onUploaded){
  if(row.result!=='passed')return;
  const box=el('details',null,parent);box.className='v742-history';el('summary','Certificat PDF privé',box);
  el('p','Joindre le document officiel déjà délivré (PDF, 10 Mo maximum). Aucun certificat n’est généré automatiquement.',box);
@@ -103,7 +103,7 @@ function v742AdminCertificate(parent,s,row){
  button(box,'Déposer le certificat',async()=>{const file=input.files?.[0];if(!file||file.size>10485760||!await v742PdfBytes(file))throw Error('Sélectionne un PDF valide de 10 Mo maximum.');if(!confirm('Déposer ce certificat officiel pour ce titulaire ? Le dépôt ne pourra pas être écrasé dans cette version.'))return;
   const g=generation,user=session?.user?.id;const headers=await v742Headers(user);if(g!==generation)throw Error('Espace changé.');
   const res=await fetch(URLBASE+'/storage/v1/object/student-certificates/'+v742CertPath(s,row),{method:'POST',headers:{...headers,'Content-Type':'application/pdf','x-upsert':'false','Cache-Control':'no-store'},cache:'no-store',body:file});
-  if(!res.ok)throw Error('Dépôt non confirmé : vérifier l’activation serveur et l’absence d’un PDF déjà déposé.');if(g!==generation)return;input.value='';notice('Certificat PDF privé déposé.');
+  if(!res.ok)throw Error('Dépôt non confirmé : vérifier l’activation serveur et l’absence d’un PDF déjà déposé.');if(g!==generation)return;input.value='';if(typeof onUploaded==='function')await onUploaded();notice('Certificat PDF privé déposé.');
  });
  button(box,'Ouvrir / vérifier le PDF',()=>v742Download(s,row,true));
 }
