@@ -9,6 +9,7 @@ const v81AccountStates=Object.freeze({
  confirmation_pending:['Confirmation en attente','pending','L’adresse e-mail du compte n’est pas encore confirmée.'],
  registration_required:['Inscription à régulariser','registration','Demande une inscription personnelle puis valide le rattachement au dossier existant.'],
  email_invalid:['E-mail absent ou invalide','check','Vérifie les coordonnées dans la fiche élève.'],
+ email_reserved:['Adresse de démonstration','check','Adresse réservée aux exemples : aucune invitation réelle.'],
  email_shared:['E-mail partagé','check','Plusieurs identités utilisent cette adresse. Vérifie avant toute activation.'],
  identity_missing:['Identité à compléter','check','Le dossier ne possède pas encore d’identité de référence.'],
  identity_conflict:['Identité en conflit','check','Un compte correspondant est déjà associé à une autre identité ou fiche.'],

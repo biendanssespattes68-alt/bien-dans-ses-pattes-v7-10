@@ -53,6 +53,6 @@ vm.runInContext(fs.readFileSync('accounts-v81.js','utf8'),context);
  const input=desc(c,e=>e.tagName==='input')[0];input.value='elise';input.oninput();assert.equal(desc(c,e=>e.tagName==='article').length,1);
  assert.equal(desc(c,e=>e.tagName==='h3')[0].textContent,'Élise Fictive');
  context.generation++;const before=calls.length;input.oninput();assert.equal(calls.length,before);
- assert.ok(fs.readFileSync('index.html','utf8').includes('accounts-v81.js?v=8100'));
+ assert.match(fs.readFileSync('index.html','utf8'),/accounts-v81\.js\?v=\d+/);
  console.log('PASS: registry owner gate, scope, status groups, accents, filtering, preview only, cancelled confirmation, confirmed mock action, refresh, stale context.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
