@@ -148,12 +148,21 @@ async function v817Organization(c,s,g){
   if(profiles.some(p=>!v817ProfileOk(p))||affiliations.some(a=>!v817AffiliationOk(s,a)||!profile(a.profile_id)))throw Error('Organigramme incohérent.');
   if(!profiles.length&&!affiliations.length){status.textContent='Aucun profil disponible ou accès retiré.';return;}
   const ids=affiliations.filter(a=>!profile(a.profile_id).portrait_opt_out).map(a=>a.profile_id);
+  let portraitWarning=false;
   for(let i=0;i<ids.length;i+=12){
-   const subset=ids.slice(i,i+12);const result=await api('organization_portraits_v817?id=in.('+subset.map(v743Id).join(',')+')&select=id,photo_base64');assertLive();
-   if(!Array.isArray(result)||result.some(p=>!subset.includes(p.id)||!v817PhotoOk(p)||typeof p.back_view_confirmed!=='boolean'))throw Error('Portraits incohérents.');
-   for(const p of result)if(!profile(p.id).portrait_back_only||p.back_view_confirmed)portraits.set(p.id,p.photo_base64);
+   const subset=ids.slice(i,i+12);const requested=new Set(subset);
+   try{
+    // Match the server projection to the validation contract. Never infer
+    // confirmation for a back-view-only profile from a missing field.
+    const result=await api('organization_portraits_v817?id=in.('+subset.map(v743Id).join(',')+')&select=id,photo_base64,back_view_confirmed');assertLive();
+    if(!Array.isArray(result)||result.some(p=>!p||!requested.has(p.id))||new Set(result.map(p=>p.id)).size!==result.length){portraitWarning=true;continue;}
+    for(const p of result){
+     if(!v817PhotoOk(p)||typeof p.back_view_confirmed!=='boolean'||(profile(p.id).portrait_back_only&&!p.back_view_confirmed)){portraitWarning=true;continue;}
+     portraits.set(p.id,p.photo_base64);
+    }
+   }catch(e){if(!live())return;portraitWarning=true;}
   }
-  const active=affiliations.filter(a=>a.active);status.textContent=active.length+' personne'+(active.length===1?'':'s')+' · Organigramme privé';
+  const active=affiliations.filter(a=>a.active);status.textContent=active.length+' personne'+(active.length===1?'':'s')+' · Organigramme privé'+(portraitWarning?' · Certains portraits indisponibles':'');
   const header=el('div',null,board);header.className='v817-banner';el('h2',s.slug==='bdsp'?'Bien dans ses pattes':'UCRPD Grand Est',header);
   for(const [section,label] of Object.entries(labels)){
    const members=active.filter(a=>a.section===section);if(!members.length)continue;
