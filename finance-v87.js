@@ -72,7 +72,7 @@ function v87Bars(parent,rows){
 async function v87Finance(c,s,g){
  if(!v87CanUse(s))throw Error('Accès au bilan non autorisé.');
  const uid=session.user.id,live=()=>v743Live(s,g,uid)&&v87CanUse(s)&&current===v87FinanceModule&&c.isConnected;
- let data=null,seq=0,limit=25;
+ let data=null,seq=0,limit=25;const journalFilters={search:'',status:'',mode:'',kind:'',limit:25};
  const top=el('div',null,c);top.className='card';
  el('p','Suivi interne des paiements saisis dans l’application. Les tarifs des réservations Reservio et les forfaits ne constituent pas automatiquement des encaissements.',top);
  const buttons=el('div',null,top);buttons.className='v84-actions';
@@ -82,10 +82,10 @@ async function v87Finance(c,s,g){
  const body=el('div',null,c);body.className='v87-body';
  const entry=el('div',null,c);
  const csv=el('div',null,c);v87ReservioPreview(csv,live,()=>[from.value,to.value]);
- function choose(mode){if(!live())return;const pair=mode==='all'?[((data?.payments||[]).map(p=>p.payment_date).filter(v87DateValid).sort()[0]||v84Day().slice(0,4)+'-01-01'),v84Day()]:v87Period(mode);from.value=pair[0];to.value=pair[1];limit=25;draw();}
+ function choose(mode){if(!live())return;const pair=mode==='all'?[((data?.payments||[]).map(p=>p.payment_date).filter(v87DateValid).sort()[0]||v84Day().slice(0,4)+'-01-01'),v84Day()]:v87Period(mode);from.value=pair[0];to.value=pair[1];limit=25;journalFilters.limit=25;draw();}
  button(buttons,'Ce mois',()=>choose('month'));button(buttons,'Mois précédent',()=>choose('previous'));button(buttons,'Cette année',()=>choose('year'));button(buttons,'Tous les règlements',()=>choose('all'));
  button(buttons,'Actualiser le bilan',reload);button(buttons,'Forfaits et paiements',()=>{current=modules[2];return render()});
- from.onchange=to.onchange=()=>{limit=25;draw()};
+ from.onchange=to.onchange=()=>{limit=25;journalFilters.limit=25;draw()};
  function draw(){
   if(!live()||!data)return;body.replaceChildren();
   let model;try{model=v87Overview(data,from.value,to.value);}catch(e){el('p',e.message,body);return;}
@@ -118,7 +118,9 @@ async function v87Finance(c,s,g){
   const reservio=v87FinanceSection(body,'Réservations Reservio');
   el('p','Tarifs à rapprocher des réservations réelles : séance à l’unité, forfait déjà réglé, cadeau ou annulation. Aucun tarif n’est inventé et aucune recette n’est générée à partir d’une réservation.',reservio);
   el('p','Les données tarifaires Reservio ne sont pas incluses dans le calendrier synchronisé. Utilise l’aperçu CSV ci-dessous pour analyser les tarifs d’un export. La synchronisation tarifaire automatique reste à mettre en place.',reservio).className='v85-muted';
-  const journal=v87FinanceSection(body,'Journal des paiements');el('p',model.rows.length+' paiement(s) enregistré(s) sur la période, tous états confondus.',journal);
+  const journal=v87FinanceSection(body,'Journal des paiements');
+  if(typeof v811RenderJournal==='function'){v811RenderJournal(journal,s,data,model,from.value,to.value,editor,live,journalFilters);return;}
+  el('p',model.rows.length+' paiement(s) enregistré(s) sur la période, tous états confondus.',journal);
   for(const p of model.rows.slice(0,limit)){const row=el('article',null,journal);row.className='v87-ledger-row';
    el('strong',(v87Amount(p)==null?'Montant à vérifier':v87Euro(v87Amount(p)))+' · '+v87ClientName(data,p.client_id),row);
    el('p',[v742Date(p.payment_date),v87Statuses[p.status]||'État inconnu',v87Methods[p.payment_method]||'Mode non renseigné',p.package_id?v87PackName(data,p.package_id):'Hors forfait',p.reference].filter(Boolean).join(' · '),row);
