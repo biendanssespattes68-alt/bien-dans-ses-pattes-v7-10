@@ -34,7 +34,7 @@ function v823CreditPanel(parent,s,p,c,serviceName,live,refresh){
  const wrap=el('div',null,parent);wrap.className='v823-credit';
  const title=el('button','Ajouter 1 séance',wrap);title.type='button';title.setAttribute('aria-expanded','false');
  const preview=el('div',null,wrap);preview.className='v823-credit-preview';preview.hidden=true;
- const label=[c.firstname,c.lastname,serviceName].filter(Boolean).join(' · ');
+ const label=[[c.firstname,c.lastname].filter(Boolean).join(' '),serviceName].filter(Boolean).join(' · ');
  el('strong',label||'Forfait sélectionné',preview);
  const balance=el('div',null,preview);balance.className='v823-credit-balance';
  el('span',p.remaining_sessions+' séance(s) restante(s)',balance);
