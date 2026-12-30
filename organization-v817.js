@@ -66,6 +66,12 @@ async function v817Organization(c,s,g){
   if(p.portrait_opt_out)el('p','Photo non souhaitée.',panel);
   else if(p.portrait_back_only)el('p','Photo de dos uniquement, sans visage visible.',panel);
   if(s.slug==='bdsp'&&p.source_client_id)button(panel,'Ouvrir le dossier élève',()=>v743OpenDossier(s,p.source_client_id,'organigramme'));
+  if(s.slug==='ucrpd'&&a.active&&p.source_client_id&&a.section!=='lead')button(panel,'Autoriser le double accès BDSP / UCRPD',async()=>{
+   assertLive();if(!confirm('Autoriser '+p.first_name+' à utiliser son compte élève BDSP dans l’UCRPD, sans nouveau mot de passe ?'))return;
+   const r=await api('rpc/approve_org_dual_access_v818','POST',{p_profile_id:p.id});assertLive();
+   const labels={linked:'Double accès activé.',already_linked:'Double accès déjà actif.',pending:'Double accès préparé : activation dès la connexion avec le compte BDSP confirmé.',conflict:'Dossier ou accès UCRPD existant : vérification nécessaire.',already_consumed:'Autorisation déjà utilisée : contrôle administrateur nécessaire.'};
+   notice(labels[r]||'Association non confirmée.');
+  });
   button(panel,'Modifier',()=>edit(a));button(panel,'Fermer',()=>editor.replaceChildren());
   panel.scrollIntoView({block:'nearest'});
  }
