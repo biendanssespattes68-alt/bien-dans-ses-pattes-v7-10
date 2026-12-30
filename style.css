@@ -197,3 +197,15 @@ body[data-theme=dark] .v81-account-status[data-group=ready]{color:#8edcb0}body[d
 .v87-ledger-row{border-bottom:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}.v87-ledger-row:last-child{border-bottom:0}
 .v87-ledger-row p{margin:6px 0;font-size:.87rem}.v87-section summary{cursor:pointer;font-weight:650;margin:10px 0}
 @media(max-width:550px){.v87-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.v87-metric{padding:10px 8px}.v87-metric strong{font-size:1.12rem}.v87-metric span{font-size:.78rem}.v87-bar-row{grid-template-columns:95px minmax(0,1fr) 83px;gap:6px}}
+
+/* V8.8 — regularisation des règlements */
+.v88-editor{border:2px solid var(--accent,#2d7566);scroll-margin-top:1rem}
+.v88-editor .v88-pack-info{padding:.75rem;border-radius:.65rem;background:var(--surface-alt,rgba(100,130,130,.09));margin:1rem 0}
+.v88-check{display:flex;align-items:flex-start;gap:.6rem;line-height:1.45}
+.v88-check input[type=checkbox]{width:1.15rem;height:1.15rem;min-width:1.15rem;margin:.2rem 0}
+.v88-editor [hidden]{display:none!important}
+.v88-history{margin-top:.7rem;font-size:.95rem}
+.v88-history summary{cursor:pointer;font-weight:600}
+.v88-revision{padding:.55rem .75rem;margin:.4rem 0;border-left:3px solid var(--accent,#2d7566)}
+.v88-revision p{margin:.3rem 0;overflow-wrap:anywhere}
+.v88-cancel{border:1px solid #b65c51;color:inherit}

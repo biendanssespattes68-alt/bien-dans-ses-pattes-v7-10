@@ -82,8 +82,8 @@ async function v87Finance(c,s,g){
  const body=el('div',null,c);body.className='v87-body';
  const entry=el('div',null,c);
  const csv=el('div',null,c);v87ReservioPreview(csv,live,()=>[from.value,to.value]);
- function choose(mode){if(!live())return;const pair=v87Period(mode);from.value=pair[0];to.value=pair[1];limit=25;draw();}
- button(buttons,'Ce mois',()=>choose('month'));button(buttons,'Mois précédent',()=>choose('previous'));button(buttons,'Cette année',()=>choose('year'));
+ function choose(mode){if(!live())return;const pair=mode==='all'?[((data?.payments||[]).map(p=>p.payment_date).filter(v87DateValid).sort()[0]||v84Day().slice(0,4)+'-01-01'),v84Day()]:v87Period(mode);from.value=pair[0];to.value=pair[1];limit=25;draw();}
+ button(buttons,'Ce mois',()=>choose('month'));button(buttons,'Mois précédent',()=>choose('previous'));button(buttons,'Cette année',()=>choose('year'));button(buttons,'Tous les règlements',()=>choose('all'));
  button(buttons,'Actualiser le bilan',reload);button(buttons,'Forfaits et paiements',()=>{current=modules[2];return render()});
  from.onchange=to.onchange=()=>{limit=25;draw()};
  function draw(){
@@ -111,6 +111,7 @@ async function v87Finance(c,s,g){
   for(const x of model.discrepancies.slice(0,100)){
    const r=el('div',null,details);r.className='v87-ledger-row';el('strong',v87ClientName(data,x.p.client_id)+' · '+v87PackName(data,x.p.id),r);
    el('p',[x.p.paid===true?'Marqué réglé':'Non marqué réglé',v87Euro(v87Cents(x.p.purchase_price)||0)+' prix',v87Euro(x.received)+' réglés dans le journal'].join(' · '),r);
+   button(r,'Saisir / régulariser le règlement',()=>editor({packageId:x.p.id,clientId:x.p.client_id}));
    button(r,'Fiche élève',()=>{if(!live())return;current=modules[1];for(const b of $('nav').querySelectorAll('button'))b.classList.toggle('active',b.textContent===moduleLabel(current,s));return v743OpenDossier(s,x.p.client_id);});
   }
   if(model.discrepancies.length>100)el('p','100 dossiers affichés. Retrouve les autres dans Forfaits et paiements.',details);
@@ -121,31 +122,20 @@ async function v87Finance(c,s,g){
   for(const p of model.rows.slice(0,limit)){const row=el('article',null,journal);row.className='v87-ledger-row';
    el('strong',(v87Amount(p)==null?'Montant à vérifier':v87Euro(v87Amount(p)))+' · '+v87ClientName(data,p.client_id),row);
    el('p',[v742Date(p.payment_date),v87Statuses[p.status]||'État inconnu',v87Methods[p.payment_method]||'Mode non renseigné',p.package_id?v87PackName(data,p.package_id):'Hors forfait',p.reference].filter(Boolean).join(' · '),row);
+   if(['received','pending'].includes(p.status))button(row,'Modifier le règlement',()=>editor({payment:p}));
+   v88History(row,s,p,live);
   }
   if(model.rows.length>limit)button(journal,'Afficher plus',()=>{limit+=25;draw()});
  }
- function editor(){
+ function editor(options={}){
   if(!data||!live())return;entry.replaceChildren();
-  const card=v87FinanceSection(entry,'Enregistrer un règlement à l’unité');
-  el('p','Uniquement une somme effectivement reçue hors forfait (pas une réservation, ni une séance déjà couverte par un forfait ou un cadeau). Pour le règlement d’un forfait, utilise Forfaits et paiements.',card).className='v85-warning';
-  const cl=searchSelect(card,'Élève',[['','Choisir'],...data.clients.filter(x=>x.active===true&&!x.archived_at).map(x=>[x.id,v87ClientName(data,x.id)])]);
-  const amount=field(card,'Montant réellement encaissé (€)','','number');amount.min='0.01';amount.step='0.01';
-  const date=field(card,'Date du règlement',v84Day(),'date');date.max=v84Day();
-  const method=select(card,'Mode de règlement',[['','Choisir'],...Object.entries(v87Methods)]);method.value='';
-  const ref=field(card,'Référence unique (réservation Reservio / reçu / virement)');ref.maxLength=150;
-  button(card,'Enregistrer le règlement reçu',async()=>{
-   if(!live())return;const values={client_id:cl.value,amount:amount.value,date:date.value,method:method.value,reference:ref.value};
-   v87Receipt(data,s,uid,values);
-   const newest=await v87Load(s);if(!live())return;const payload=v87Receipt(newest,s,uid,values);
-   if(!confirm('Confirmer '+v87Euro(v87Cents(payload.amount))+' effectivement reçus de '+v87ClientName(newest,payload.client_id)+' le '+v742Date(payload.payment_date)+' ? Ce règlement est hors forfait et ne décompte aucune séance.'))return;
-   const mutation={id:crypto.randomUUID(),...payload};
-   try{const rows=await api('payments','POST',mutation);if(!Array.isArray(rows)||rows.length!==1||rows[0].id!==mutation.id||rows[0].space_id!==s.id||rows[0].client_id!==payload.client_id||rows[0].package_id!=null||rows[0].status!=='received')throw Error('Enregistrement non confirmé.');}
-   catch(e){if(live()){await reload();notice('Vérifie le journal avant de réessayer : '+e.message);}return;}
-   if(live()){await reload();notice('Règlement hors forfait enregistré. Aucun décompte.');}
-  });
-  button(card,'Annuler',()=>entry.replaceChildren());entry.scrollIntoView({behavior:'smooth',block:'start'});
+  v88PaymentPanel(entry,s,data,{...options,live,reload:async result=>{
+   if(v87DateValid(result.payment_date)){if(result.payment_date<from.value)from.value=result.payment_date;if(result.payment_date>to.value)to.value=result.payment_date;}
+   entry.replaceChildren();await reload();
+  }});
+  entry.scrollIntoView({block:'start',behavior:'smooth'});
  }
- button(buttons,'Saisir un encaissement hors forfait',editor);
+ button(buttons,'Saisir / régulariser un règlement',()=>editor());
  async function reload(){
   const mine=++seq;if(!live())return;data=null;body.replaceChildren();entry.replaceChildren();status.textContent='Vérification des données…';
   try{const fresh=await v87Load(s);if(!live()||mine!==seq)return;data=fresh;status.textContent='Données chargées le '+v742Timestamp(new Date().toISOString());draw();}
