@@ -13,8 +13,8 @@ const v84Started=(r,now=Date.now())=>r.status==='planned'&&Number.isFinite(Date.
 const v84ActiveClient=c=>!!(c?.active&&!c.archived_at);
 const v84ActiveDog=(p,c,d)=>v84ActiveClient(c)&&d?.active===true&&d.client_id===p.client_id;
 const v84Uncharged=p=>p.session_deducted===false&&!p.gift_voucher_id;
-const v84CanAssociate=(r,p,c)=>r.status==='planned'&&v84Pending(p)&&v84Uncharged(p)&&!p.dog_id&&v84ActiveClient(c);
-const v84ValidPass=(p,client,day=v84Day())=>!!(v84PassNames[p.service_id]&&v84ActiveClient(client)&&p.client_id===client.id&&p.active&&Number(p.remaining_sessions)>0&&(!p.expiry_date||p.expiry_date>=day));
+const v84CanAssociate=(r,p,c)=>r.status==='planned'&&(v84Pending(p)||(p.status==='present'&&!p.package_id))&&v84Uncharged(p)&&!p.dog_id&&v84ActiveClient(c);
+const v84ValidPass=(p,client,day=v84Day())=>!!(v84PassNames[p.service_id]&&v84ActiveClient(client)&&p.client_id===client.id&&p.active&&Number(p.remaining_sessions)>0&&(!p.purchase_date||p.purchase_date<=day)&&(!p.expiry_date||p.expiry_date>=day));
 function v84ValidGift(v,r,p){
  const day=v84Day(r.start_at),duration=(Date.parse(r.end_at)-Date.parse(r.start_at))/60000;
  return v.status==='available'&&v.client_id===p.client_id&&v.dog_id===p.dog_id&&v.eligible_activity===r.activity&&v.issued_date<=day&&(!v.expiry_date||v.expiry_date>=day)&&duration>0&&duration<=v.max_duration_minutes;
@@ -75,26 +75,31 @@ async function v84Terrain(c,s,g){
  const date=field(filter,'Choisir une date',state.day,'date');
  const picker=el('div',null,shell),detail=el('div',null,shell);
  let seq=0,detailSeq=0;
- const chooseDay=async day=>{if(!live())return;state.day=day;date.value=day;state.id=null;await list();};
- button(nav,"Aujourd’hui",()=>chooseDay(today));button(nav,'Demain',()=>chooseDay(v84Shift(today,1)));button(nav,'7 prochains jours',()=>chooseDay(''));
+ const chooseDay=async day=>{if(!live())return;state.past=false;state.day=day;date.value=day;state.id=null;await list();};
+ button(nav,"Aujourd’hui",()=>chooseDay(today));button(nav,'Demain',()=>chooseDay(v84Shift(today,1)));button(nav,'7 prochains jours',()=>chooseDay(''));button(nav,'Séances à régulariser (30 jours)',async()=>{if(!live())return;state.past=true;state.day='';date.value='';state.id=null;await list();});
  date.onchange=()=>{if(!busy)void chooseDay(date.value).catch(e=>{if(live())notice(e.message)});else date.value=state.day;};
  async function list(){
   const mine=++seq;++detailSeq;picker.replaceChildren();detail.replaceChildren();el('p','Chargement des séances…',picker);
-  const from=state.day||today,to=state.day||v84Shift(today,6);
+  const from=state.past?v84Shift(today,-29):state.day||today,to=state.past?today:state.day||v84Shift(today,6);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(from))throw Error('Date invalide.');
   const scope='space_id=eq.'+v743Id(s.id),lo=v84Shift(from,-1)+'T00:00:00Z',hi=v84Shift(to,2)+'T00:00:00Z';
-  const sessions=(await v743Paged('sessions',scope+'&start_at=gte.'+lo+'&start_at=lt.'+hi+'&select='+v84SessionFields,'start_at.asc,id.asc')).filter(r=>r.space_id===s.id&&v84Day(r.start_at)>=from&&v84Day(r.start_at)<=to);
+  let sessions=(await v743Paged('sessions',scope+'&start_at=gte.'+lo+'&start_at=lt.'+hi+'&select='+v84SessionFields,'start_at.asc,id.asc')).filter(r=>r.space_id===s.id&&v84Day(r.start_at)>=from&&v84Day(r.start_at)<=to);
   if(!live()||mine!==seq)return;
-  const ps=(await v743Batch('session_participants','session_id',sessions.map(x=>x.id),'id,space_id,session_id,status,dog_id',scope)).filter(x=>x.space_id===s.id);
+  const ps=(await v743Batch('session_participants','session_id',sessions.map(x=>x.id),'id,space_id,session_id,status,dog_id,session_deducted,gift_voucher_id,package_id',scope)).filter(x=>x.space_id===s.id);
   if(!live()||mine!==seq)return;
   picker.replaceChildren();
-  if(!sessions.length){el('p','Aucune séance pour cette période.',picker);return;}
+  if(state.past){
+   const wanted=typeof v89ReviewSessions==='function'?v89ReviewSessions(sessions,ps):[];
+   sessions=wanted.map(x=>x.r);
+   el('p','Séances commencées au cours des 30 derniers jours, avec inscriptions ou présences sans décompte à vérifier. Pour une séance plus ancienne, choisis sa date.',picker).className='v85-muted';
+  }
+  if(!sessions.length){el('p',state.past?'Aucune participation à vérifier pour cette période.':'Aucune séance pour cette période.',picker);return;}
   const choices=el('div',null,picker);choices.className='v84-sessions';
   const cards=[];
   for(const r of sessions){
    const parts=ps.filter(p=>p.session_id===r.id&&v84Booked(p)),missing=parts.filter(p=>!p.dog_id).length;
    const b=button(choices,'',async()=>{state.id=r.id;mark();await load();});b.className='v84-session';
-   el('strong',r.title,b);el('span',v84Date(r.start_at)+' · '+v84Time(r.start_at)+' – '+v84Time(r.end_at),b);el('span',parts.length+'/'+r.capacity+' inscrits · '+parts.filter(p=>p.status==='present').length+' présents'+(missing?' · '+missing+' chien(s) à associer':'')+(r.status==='cancelled'?' · Annulée':''),b);cards.push([b,r.id]);
+   el('strong',r.title,b);el('span',v84Date(r.start_at)+' · '+v84Time(r.start_at)+' – '+v84Time(r.end_at),b);el('span',parts.length+'/'+r.capacity+' inscrits · '+parts.filter(p=>p.status==='present').length+' présents'+(missing?' · '+missing+' chien(s) à associer':'')+(r.status==='cancelled'?' · Annulée':'')+(state.past&&typeof v89NeedsReview==='function'?' · '+parts.filter(v89NeedsReview).length+' à vérifier':''),b);cards.push([b,r.id]);
   }
   if(!sessions.some(x=>x.id===state.id))state.id=(sessions.find(x=>x.status==='planned')||sessions[0]).id;
   function mark(){for(const [b,id] of cards){b.dataset.selected=String(id===state.id);b.setAttribute('aria-pressed',String(id===state.id));}}
@@ -110,6 +115,7 @@ async function v84Terrain(c,s,g){
   el('strong',booked.length+'/'+r.capacity+' inscrits · '+booked.filter(p=>p.status==='present').length+' présents',head);
   el('p',[v84Date(r.start_at),v84Time(r.start_at)+' – '+v84Time(r.end_at),r.location].filter(Boolean).join(' · '),head);
   if(r.meeting_instructions)el('p',r.meeting_instructions,head);
+  if(v84Day(r.start_at)<today&&v84Started(r))el('p','Régularisation : le décompte utilise la date de cette séance, pas celle de la saisie.',head).className='v85-muted';
   if(r.status!=='planned')el('p','Séance '+v743Label(r.status).toLowerCase()+' : aucune validation disponible.',head);
   else if(!v84Started(r))el('p','Préparation possible. Les présences et décomptes sont disponibles à partir du début de la séance.',head);
   button(head,'Actualiser la séance',()=>load());button(head,'Agenda complet',()=>{current='Agenda';return render()});
@@ -149,13 +155,24 @@ async function v84Terrain(c,s,g){
    }
    const passes=data.passes.filter(q=>q.client_id===p.client_id&&v84PassNames[q.service_id]&&q.active);
    if(passes.length){const bal=el('div',null,card);bal.className='v84-balances';
-    for(const q of passes){const valid=v84ValidPass(q,client);const box=el('div',null,bal);box.dataset.low=String(q.remaining_sessions<=2);el('strong',q.remaining_sessions+' / '+q.total_sessions,box);el('span',v84PassNames[q.service_id]+(valid?(q.remaining_sessions<=2?' · solde faible':''):' · non utilisable'),box);el('small','Expiration : '+(q.expiry_date||'non renseignée'),box);}}
+    for(const q of passes){const valid=v84ValidPass(q,client,v84Day(r.start_at));const box=el('div',null,bal);box.dataset.low=String(q.remaining_sessions<=2);el('strong',q.remaining_sessions+' / '+q.total_sessions,box);el('span',v84PassNames[q.service_id]+(valid?(q.remaining_sessions<=2?' · solde faible':''):' · non utilisable'),box);el('small','Expiration : '+(q.expiry_date||'non renseignée'),box);}}
    else el('p','Aucun forfait mantrailing actif.',card);
    if(p.status==='present'){
     el('p',p.gift_voucher_id?'Cadeau utilisé':p.session_deducted?'Forfait décompté':'Présence enregistrée sans décompte',card);
     if(v84Started(r)&&r.activity==='mantrailing'&&v84ActiveDog(p,client,dog))button(card,'Corriger la présence / le décompte',async()=>{
      if(!confirm('Corriger la présence de '+name+' ? Le système restaurera le forfait ou le cadeau si nécessaire. Les pistes déjà saisies restent conservées.'))return;
      await mutate(p,async({r:rr,p:pp,c:cc,dog:dd})=>{if(!v84Started(rr)||rr.activity!=='mantrailing'||pp.status!=='present'||!v84ActiveDog(pp,cc,dd))throw Error('Correction non autorisée.');if(await api('rpc/validate_bdsp_attendance','POST',{p_participant_id:pp.id,p_mode:'restore',p_reference_id:null})!==true)throw Error('Correction non confirmée.');},'Présence corrigée.');});
+    if(typeof v89EligiblePresent==='function'&&v89EligiblePresent(r,p,client,dog)){
+     for(const q of passes.filter(x=>v84ValidPass(x,client,v84Day(r.start_at))))button(card,'Régulariser · '+v84PassNames[q.service_id]+' ('+q.remaining_sessions+' → '+(q.remaining_sessions-1)+')',async()=>{
+      if(!confirm(name+' & '+dog.name+' : décompter une séance du '+v84PassNames[q.service_id]+' pour la présence déjà enregistrée le '+v84Date(r.start_at)+' ? Ne confirme pas si elle était réglée autrement.'))return;
+      await mutate(p,async({newest,r:rr,p:pp,c:cc,dog:dd})=>{
+       if(!v89EligiblePresent(rr,pp,cc,dd))throw Error('Présence déjà traitée ou non éligible.');
+       const currentPass=newest.passes.find(x=>x.id===q.id&&v84ValidPass(x,cc,v84Day(rr.start_at))&&Number(x.remaining_sessions)===Number(q.remaining_sessions));
+       if(!currentPass)throw Error('Forfait modifié ou indisponible. Actualise.');
+       await v89Deduct(rr,pp,currentPass);
+      },'Décompte régularisé à la date de la séance.');
+     }).className='v84-positive';
+    }
     const tracks=data.tracks.filter(t=>t.participant_id===p.id);
     for(const t of tracks)el('p',['Piste '+t.trail_number,t.distance_meters==null?'':t.distance_meters+' m',t.duration_seconds==null?'':t.duration_seconds+' s',t.result].filter(Boolean).join(' · '),card);
     if(v84Started(r)&&r.activity==='mantrailing'&&v84ActiveDog(p,client,dog)){
@@ -172,13 +189,14 @@ async function v84Terrain(c,s,g){
      const act=async(mode,ref,label)=>{if(!confirm(name+' & '+dog.name+' : '+label+' ?'))return;
       await mutate(p,async({newest,r:rr,p:pp,c:cc,dog:dd})=>{
        if(!v84Started(rr)||rr.activity!=='mantrailing'||!v84Pending(pp)||!v84Uncharged(pp)||!v84ActiveDog(pp,cc,dd))throw Error('Validation non autorisée.');
-       const ok=mode==='package'?newest.passes.some(q=>q.id===ref&&v84ValidPass(q,cc)&&Number(q.remaining_sessions)===Number(passes.find(x=>x.id===ref)?.remaining_sessions)):newest.gifts.some(v=>v.id===ref&&v84ValidGift(v,rr,pp));
+       const ok=mode==='package'?newest.passes.some(q=>q.id===ref&&v84ValidPass(q,cc,v84Day(rr.start_at))&&Number(q.remaining_sessions)===Number(passes.find(x=>x.id===ref)?.remaining_sessions)):newest.gifts.some(v=>v.id===ref&&v84ValidGift(v,rr,pp));
        if(!ok)throw Error('Solde ou cadeau modifié. Actualise avant de choisir.');
-       if(await api('rpc/validate_bdsp_attendance','POST',{p_participant_id:pp.id,p_mode:mode,p_reference_id:ref})!==true)throw Error('Décompte non confirmé.');
+       if(mode==='package'&&typeof v89Deduct==='function')await v89Deduct(rr,pp,newest.passes.find(q=>q.id===ref));
+       else if(await api('rpc/validate_bdsp_attendance','POST',{p_participant_id:pp.id,p_mode:mode,p_reference_id:ref})!==true)throw Error('Décompte non confirmé.');
       },'Présence et décompte enregistrés.');};
-     for(const q of passes.filter(q=>v84ValidPass(q,client)))button(card,'Présent · '+v84PassNames[q.service_id]+' ('+q.remaining_sessions+' → '+(q.remaining_sessions-1)+')',()=>act('package',q.id,'valider la présence et décompter une séance du '+v84PassNames[q.service_id])).className='v84-positive';
+     for(const q of passes.filter(q=>v84ValidPass(q,client,v84Day(r.start_at))))button(card,'Présent · '+v84PassNames[q.service_id]+' ('+q.remaining_sessions+' → '+(q.remaining_sessions-1)+')',()=>act('package',q.id,'valider la présence et décompter une séance du '+v84PassNames[q.service_id])).className='v84-positive';
      for(const v of eligible)button(card,'Présent · cadeau : '+v.title,()=>act('gift',v.id,'valider la présence et utiliser le cadeau '+v.title)).className='v84-positive';
-     if(!passes.some(q=>v84ValidPass(q,client))&&!eligible.length)el('p','Aucun forfait ou cadeau éligible. Aucun décompte possible.',card);
+     if(!passes.some(q=>v84ValidPass(q,client,v84Day(r.start_at)))&&!eligible.length)el('p','Aucun forfait ou cadeau éligible. Aucun décompte possible.',card);
     }else if(r.activity!=='mantrailing'&&v84Uncharged(p)&&!p.package_id&&v84ActiveClient(client)){
      button(card,'Présent · sans forfait',async()=>{if(!confirm('Valider la présence de '+name+' sans décompte ?'))return;await mutate(p,async({r:rr,p:pp,c:cc})=>{if(!v84Started(rr)||rr.activity==='mantrailing'||!v84Pending(pp)||!v84Uncharged(pp)||pp.package_id||!v84ActiveClient(cc))throw Error('Validation non autorisée.');await v84Patch(s,pp,{status:'present'});},'Présence enregistrée.');});
     }else el('p','Vérifie le binôme ou l’association du forfait dans Agenda.',card);

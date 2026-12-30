@@ -25,9 +25,9 @@ const ctx=vm.createContext({el,button,field,select,root,space,other,r,p,cl,dog,p
  formFields:(parent,defs,vals)=>{const inputs={};for(const [k,l] of defs)inputs[k]=field(parent,l,vals[k]);const get=()=>Object.fromEntries(defs.map(([k,l,t])=>[k,inputs[k].value===''?null:t==='number'?Number(inputs[k].value):inputs[k].value]));return get;},notice:x=>notices.push(x),confirm:()=>true,
  v743Paged:async(t,q)=>clone(tables[t].filter(x=>x.space_id===space.id&&(!q.includes('id=eq.'+sid)||x.id===sid||x.session_id===sid))),
  v743Batch:async(t,k,ids,fields,scope)=>clone(tables[t].filter(x=>ids.includes(x[k])&&(!scope||x.space_id===space.id))),
- api:async(path,method,payload)=>{writes.push({path,method,payload:clone(payload)});if(method==='PATCH'){assert.ok(path.includes('space_id=eq.'+space.id)&&path.includes('session_id=eq.'+sid)&&path.includes('id=eq.'+pid));Object.assign(p,payload);return [clone(p)];}if(path==='rpc/validate_bdsp_attendance'){assert.equal(payload.p_participant_id,pid);if(payload.p_mode==='package'){assert.equal(payload.p_reference_id,passid);p.status='present';p.session_deducted=true;p.package_id=passid;pass.remaining_sessions--;}return true;}if(path==='training_records'){assert.equal(payload.participant_id,pid);assert.equal(payload.instructor_id,uid);const t={id:id(50),...payload};tables.training_records.push(t);return [clone(t)];}throw Error('Unexpected API');}
+ api:async(path,method,payload)=>{writes.push({path,method,payload:clone(payload)});if(method==='PATCH'){assert.ok(path.includes('space_id=eq.'+space.id)&&path.includes('session_id=eq.'+sid)&&path.includes('id=eq.'+pid));Object.assign(p,payload);return [clone(p)];}if(path==='rpc/regularize_bdsp_mantrailing_v89'){assert.equal(payload.p_participant_id,pid);assert.equal(payload.p_package_id,passid);assert.equal(payload.p_expected_status,p.status);assert.equal(payload.p_expected_remaining,pass.remaining_sessions);p.status='present';p.session_deducted=true;p.package_id=passid;pass.remaining_sessions--;return true;}if(path==='rpc/validate_bdsp_attendance'){assert.equal(payload.p_participant_id,pid);if(payload.p_mode==='package'){assert.equal(payload.p_reference_id,passid);p.status='present';p.session_deducted=true;p.package_id=passid;pass.remaining_sessions--;}return true;}if(path==='training_records'){assert.equal(payload.participant_id,pid);assert.equal(payload.instructor_id,uid);const t={id:id(50),...payload};tables.training_records.push(t);return [clone(t)];}throw Error('Unexpected API');}
 });
-for(const file of ['preparation-v85.js','terrain-v84.js','finance-v87.js'])vm.runInContext(fs.readFileSync(file,'utf8'),ctx);
+for(const file of ['preparation-v85.js','terrain-v84.js','finance-v87.js','admin-v89.js'])vm.runInContext(fs.readFileSync(file,'utf8'),ctx);
 const run=x=>vm.runInContext(x,ctx);
 const btn=t=>find(root,n=>n.tagName==='button'&&n.textContent.includes(t));
 const load=async()=>{root.replaceChildren();await run('v84Terrain(root,space,generation)');};
@@ -50,7 +50,7 @@ const load=async()=>{root.replaceChildren();await run('v84Terrain(root,space,gen
  // Same session is now started; the RPC, not a balance PATCH, does the charging.
  r.start_at=new Date(now-300000).toISOString();r.end_at=new Date(now+3600000).toISOString();
  run('v84Selection={user:uid,space:space.id,day:v84Day(r.start_at),id:r.id}');
- await load();const debit=btn('Présent · Pass Pisteur');assert.ok(debit);await debit.onclick();assert.equal(writes.length,2);assert.equal(writes[1].path,'rpc/validate_bdsp_attendance');assert.equal(pass.remaining_sessions,2);assert.equal(btn('Présent · Pass'),undefined);
+ await load();const debit=btn('Présent · Pass Pisteur');assert.ok(debit);await debit.onclick();assert.equal(writes.length,2);assert.equal(writes[1].path,'rpc/regularize_bdsp_mantrailing_v89');assert.equal(pass.remaining_sessions,2);assert.equal(btn('Présent · Pass'),undefined);
  assert.ok(root.textContent.includes('Forfait décompté'));assert.ok(root.textContent.includes('2 / 5'));
  // A stale repeat of the old button must never issue a second RPC.
  await debit.onclick();assert.equal(writes.length,2);
@@ -58,6 +58,23 @@ const load=async()=>{root.replaceChildren();await run('v84Terrain(root,space,gen
  await btn('Enregistrer la piste').onclick();assert.equal(writes.length,3);assert.equal(writes[2].path,'training_records');assert.equal(writes[2].payload.distance_meters,150);assert.equal(pass.remaining_sessions,2);assert.equal(writes[2].payload.training_date,run('v84Day(r.start_at)'));assert.ok(root.textContent.includes('Piste 1'));
  assert.throws(()=>run('v84TrailData({trail_number:1,distance_meters:3},r,p,uid,[{participant_id:p.id,trail_number:1}])'),/existe déjà/);
  assert.throws(()=>run('v84TrailData({trail_number:2,distance_meters:-2},r,p,uid,[])'),/Vérifie/);
+ // A late entry on a session that took place before the package expired.
+ const oldDay=run('v84Shift(v84Day(),-10)');
+ r.start_at=new Date(oldDay+'T10:00:00Z').toISOString();r.end_at=new Date(Date.parse(r.start_at)+3600000).toISOString();
+ pass.purchase_date=run('v84Shift(v84Day(),-30)');pass.expiry_date=run('v84Shift(v84Day(),-5)');
+ p.status='present';p.package_id=null;p.session_deducted=false;
+ assert.equal(run('v84ValidPass(pass,cl)'),false);
+ assert.equal(run('v84ValidPass(pass,cl,v84Day(r.start_at))'),true);
+ assert.equal(run('v84ValidPass({...pass,purchase_date:v84Day()},cl,v84Day(r.start_at))'),false);
+ assert.equal(run('v89EligiblePresent(r,p,cl,dog)'),true);
+ run('v84Selection={user:uid,space:space.id,day:v84Day(r.start_at),id:r.id}');
+ await load();const catchup=btn('Régulariser · Pass Pisteur');assert.ok(catchup);
+ await catchup.onclick();assert.equal(writes.length,4);assert.equal(writes[3].path,'rpc/regularize_bdsp_mantrailing_v89');assert.equal(writes[3].payload.p_expected_status,'present');assert.equal(pass.remaining_sessions,1);
+ await catchup.onclick();assert.equal(writes.length,4);
+ assert.equal(run('v89EligiblePresent(r,p,cl,dog)'),false);
+ assert.equal(run('v89ReviewSessions([r],[p]).length'),0);
+ assert.equal(run('v89ReviewSessions([r],[{...p,session_deducted:false,package_id:null}]).length'),1);
+ assert.equal(run('v89ReviewSessions([r],[{...p,session_deducted:false,package_id:null,gift_voucher_id:"gift"}]).length'),0);
  assert.match(fs.readFileSync('index.html','utf8'),/terrain-v84\.js\?v=\d+[\s\S]*app\.js\?v=\d+/);
  console.log('PASS: mode terrain, date Paris, séparation structure/chien, association explicite, blocage avant séance, RPC unique, piste sans décompte et rejet doublon.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
