@@ -24,8 +24,8 @@ async function v815TrailSave(s,row,d,gp,live){
  if(!v815TrailPath(s,files.gpx_runner_path,'runner')||!v815TrailPath(s,files.gpx_dog_path,'dog'))throw Error('Chemin GPX personnel invalide.');
  const payload={...d,...files};
  const result=row.id?await api('personal_training_records_v815?id=eq.'+v743Id(row.id)+'&space_id=eq.'+v743Id(s.id)+'&updated_at=eq.'+encodeURIComponent(row.updated_at),'PATCH',payload):await api('personal_training_records_v815','POST',{...payload,space_id:s.id});
- if(!live()||!Array.isArray(result)||result.length!==1||!v815TrailValid(s,result[0])||(row.id&&result[0].id!==row.id))throw Error('Enregistrement non confirmé. Les GPX reçus restent en attente.');
- await gp.clearInbox();return result[0];
+ if(!live()||!Array.isArray(result)||result.length!==1||!v815TrailValid(s,result[0])||(row.id&&result[0].id!==row.id)||Object.entries(files).filter(([k])=>k.endsWith('_path')).some(([k,v])=>result[0][k]!==v))throw Error('Enregistrement non confirmé. Les GPX reçus restent en attente.');
+ const errors=await gp.clearInbox();return {...result[0],inboxCleanupErrors:errors||[]};
 }
 function v815TrailOpen(s,create=false,dog=''){
  if(!v815TrailCanUse(s))return;v815TrailStart=create?{space:s.id,user:session.user.id,dog}:null;current=v815TrailModule;return render();
@@ -48,7 +48,7 @@ async function v815TrailLibrary(c,s,g){
   const get=formFields(form,trainingFields,{training_date:v82ParisToday(),trail_number:1,...row});
   const editorLive=()=>live()&&form.isConnected;
   const gp=gpxPanel(form,get.inputs,s,row,{personal:true,live:editorLive});
-  button(form,'Enregistrer ma piste',async()=>{const d=v815TrailData(get(),own.value==='__other__'?custom.value:own.value,loc.value);await v815TrailSave(s,row,d,gp,editorLive);if(editorLive()){notice('Piste personnelle enregistrée. Aucun forfait ni présence modifié.');await render();}});
+  button(form,'Enregistrer ma piste',async()=>{const d=v815TrailData(get(),own.value==='__other__'?custom.value:own.value,loc.value);const saved=await v815TrailSave(s,row,d,gp,editorLive);if(editorLive()){await render();notice(saved.inboxCleanupErrors.length?'Piste personnelle enregistrée. Certains GPX restent en réception : '+saved.inboxCleanupErrors.join(' ; '):'Piste personnelle enregistrée. Aucun forfait ni présence modifié.');}});
   button(form,'Annuler',()=>editor.replaceChildren());
  }
  button(top,'Nouvelle piste personnelle',()=>edit()).className='v812-primary';
@@ -73,3 +73,4 @@ async function v815TrailLibrary(c,s,g){
  dog.onchange=from.onchange=to.onchange=draw;draw();
  button(report,'Générer le bilan PDF de progression',()=>{if(!live())return;if(!dog.value)throw Error('Choisis ton chien.');const rs=selected();if(!rs.length)throw Error('Aucune piste dans cette période.');const dates=rs.map(r=>r.training_date).sort();return printPedagogy(s,rs,[],[],[],[],[from.value||dates[0],to.value||dates.at(-1)],{personal:true,live});});
 }
+
