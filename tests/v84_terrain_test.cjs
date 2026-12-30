@@ -27,7 +27,7 @@ const ctx=vm.createContext({el,button,field,select,root,space,other,r,p,cl,dog,p
  v743Batch:async(t,k,ids,fields,scope)=>clone(tables[t].filter(x=>ids.includes(x[k])&&(!scope||x.space_id===space.id))),
  api:async(path,method,payload)=>{writes.push({path,method,payload:clone(payload)});if(method==='PATCH'){assert.ok(path.includes('space_id=eq.'+space.id)&&path.includes('session_id=eq.'+sid)&&path.includes('id=eq.'+pid));Object.assign(p,payload);return [clone(p)];}if(path==='rpc/validate_bdsp_attendance'){assert.equal(payload.p_participant_id,pid);if(payload.p_mode==='package'){assert.equal(payload.p_reference_id,passid);p.status='present';p.session_deducted=true;p.package_id=passid;pass.remaining_sessions--;}return true;}if(path==='training_records'){assert.equal(payload.participant_id,pid);assert.equal(payload.instructor_id,uid);const t={id:id(50),...payload};tables.training_records.push(t);return [clone(t)];}throw Error('Unexpected API');}
 });
-for(const file of ['preparation-v85.js','terrain-v84.js'])vm.runInContext(fs.readFileSync(file,'utf8'),ctx);
+for(const file of ['preparation-v85.js','terrain-v84.js','finance-v87.js'])vm.runInContext(fs.readFileSync(file,'utf8'),ctx);
 const run=x=>vm.runInContext(x,ctx);
 const btn=t=>find(root,n=>n.tagName==='button'&&n.textContent.includes(t));
 const load=async()=>{root.replaceChildren();await run('v84Terrain(root,space,generation)');};
@@ -45,7 +45,7 @@ const load=async()=>{root.replaceChildren();await run('v84Terrain(root,space,gen
  await load();assert.equal(writes.length,0);assert.ok(root.textContent.includes('Chien non associé'));assert.ok(!root.textContent.includes('CHIEN INTERDIT'));
  assert.equal(btn('Présent · Pass'),undefined);
  assert.ok(root.textContent.includes('Chien à associer / vérifier'));
- const choice=find(root,n=>n.tagName==='select');choice.value=did;
+ const choice=find(root,n=>n.tagName==='select');assert.equal(choice.value,did);assert.ok(root.textContent.includes('seul chien actif'));
  await btn('Confirmer le binôme').onclick();assert.equal(writes.length,1);assert.deepEqual(writes[0].payload,{dog_id:did});assert.ok(writes[0].path.includes('dog_id=is.null'));assert.equal(pass.remaining_sessions,3);assert.ok(root.textContent.includes('Élève Fictif & Flair'));assert.ok(root.textContent.includes('Prêt à valider'));
  // Same session is now started; the RPC, not a balance PATCH, does the charging.
  r.start_at=new Date(now-300000).toISOString();r.end_at=new Date(now+3600000).toISOString();
