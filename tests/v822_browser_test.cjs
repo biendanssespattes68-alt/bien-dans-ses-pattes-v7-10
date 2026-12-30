@@ -47,7 +47,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  assert.equal(await card('Bob').getByRole('button',{name:'Rattacher et valider',exact:true}).isEnabled(),false);
  assert.equal(await card('Bob').locator('input[type=radio]').nth(1).isDisabled(),true);
  await card('Bob').locator('input[type=radio]').first().check();await card('Bob').getByRole('button',{name:'Rattacher et valider',exact:true}).click();
- await page.locator('.notice').getByText(/Inscription intégrée avec succès/).waitFor();assert.equal(writes.length,3);assert.equal(writes[2].name,'Bob');
+ await card('Bob').waitFor({state:'detached'});await page.locator('.notice').getByText(/Accès élève à gérer dans Comptes élèves/).waitFor();assert.equal(writes.length,3);assert.equal(writes[2].name,'Bob');
  await card('Claire').getByRole('button',{name:'Examiner la demande'}).click();await card('Claire').getByText(/Consentement RGPD manquant/).waitFor();await card('Claire').getByRole('button',{name:'Créer et valider',exact:true}).waitFor();assert.equal(await card('Claire').getByRole('button',{name:'Créer et valider',exact:true}).isDisabled(),true);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  await page.setViewportSize({width:1280,height:850});await page.locator('#space').selectOption('ucrpd');await page.locator('#nav').getByRole('button',{name:'Inscriptions en attente',exact:true}).click();
