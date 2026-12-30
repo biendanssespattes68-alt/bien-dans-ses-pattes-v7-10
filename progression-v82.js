@@ -116,6 +116,7 @@ async function v82AmiExams(c,s,g){
  }
  const actions=el('div',null,c);actions.className='v82-exam-actions';button(actions,'Nouvel examen AMI',()=>edit());
  if(typeof v812CanUse==='function'&&v812CanUse(s))button(actions,'Règlements officiels AMI',()=>{if(live())return v812Open(s);});
+ if(typeof v815CanUse==='function'&&v815CanUse(s))button(actions,'Mes formations BDSP',()=>{if(live())return v815Open(s);});
  if(v814CanUse(s)){
   const membership=el('details',null,c);membership.className='card';el('summary','Adhésions AFC — candidats aux examens',membership);
   el('p','Sélectionne uniquement les élèves qui souhaitent se présenter à un examen. Aucune adhésion à renseigner pour les entraînements ordinaires.',membership).className='v742-caption';

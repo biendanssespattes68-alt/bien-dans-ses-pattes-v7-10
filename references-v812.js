@@ -8,10 +8,12 @@ const v812Slots=[
  ['formation','Formation instructeur certifiant AMI','Formation']
 ];
 const v812Chunk=262144,v812Max=20971520;
+// Additional validated keys are backed by the private V8.15 catalogue.
+const v812ValidKey=key=>typeof key==='string'&&(v812Slots.some(x=>x[0]===key)||/^course_(instructeur|traceur|educateur)_[0-9a-f]{32}$/.test(key));
 const v812CanUse=s=>s?.slug==='bdsp'&&v81CanManage(s);
 const v812VersionFields='id,space_id,doc_key,file_name,size_bytes,sha256,chunk_count,published,published_at';
 function v812ValidRow(r,s,key,published=true){
- return !!r&&r.space_id===s.id&&r.doc_key===key&&v743ValidId(r.id)&&typeof r.file_name==='string'&&r.file_name.length<=240&&/\.pdf$/i.test(r.file_name)&&!/[\\/\x00-\x1f\x7f]/.test(r.file_name)&&Number.isInteger(r.size_bytes)&&r.size_bytes>=5&&r.size_bytes<=v812Max&&/^[0-9a-f]{64}$/.test(r.sha256)&&r.chunk_count===Math.ceil(r.size_bytes/v812Chunk)&&r.published===published&&(!published||Number.isFinite(Date.parse(r.published_at)));
+ return v812ValidKey(key)&&!!r&&r.space_id===s.id&&r.doc_key===key&&v743ValidId(r.id)&&typeof r.file_name==='string'&&r.file_name.length<=240&&/\.pdf$/i.test(r.file_name)&&!/[\\/\x00-\x1f\x7f]/.test(r.file_name)&&Number.isInteger(r.size_bytes)&&r.size_bytes>=5&&r.size_bytes<=v812Max&&/^[0-9a-f]{64}$/.test(r.sha256)&&r.chunk_count===Math.ceil(r.size_bytes/v812Chunk)&&r.published===published&&(!published||Number.isFinite(Date.parse(r.published_at)));
 }
 function v812Source(url){
  try{const u=new URL(url);return u.protocol==='https:'&&u.hostname==='www.canva.com'&&!u.username&&!u.password?u.href:null;}catch{return null;}
@@ -26,7 +28,7 @@ function v812Decode(data){
 }
 function v812CheckLive(live){if(!live())throw Error('Espace ou compte changé.');}
 async function v812File(s,r,live,progress=()=>{}){
- v812CheckLive(live);if(!v812ValidRow(r,s,r.doc_key)||!v812Slots.some(x=>x[0]===r.doc_key))throw Error('Document indisponible.');
+ v812CheckLive(live);if(!v812ValidRow(r,s,r.doc_key))throw Error('Document indisponible.');
  const bytes=new Uint8Array(r.size_bytes);
  for(let i=0;i<r.chunk_count;i+=3){
   v812CheckLive(live);const end=Math.min(i+3,r.chunk_count);
@@ -43,7 +45,7 @@ async function v812File(s,r,live,progress=()=>{}){
 }
 async function v812Upload(s,key,file,live,progress=()=>{}){
  v812CheckLive(live);
- if(!v812Slots.some(x=>x[0]===key)||!file||file.size<5||file.size>v812Max||!await v742PdfBytes(file)||!/\.pdf$/i.test(file.name)||file.name.length>240||/[\\/\x00-\x1f\x7f]/.test(file.name))throw Error('Sélectionne le PDF original (20 Mo maximum).');
+ if(!v812ValidKey(key)||!file||file.size<5||file.size>v812Max||!await v742PdfBytes(file)||!/\.pdf$/i.test(file.name)||file.name.length>240||/[\\/\x00-\x1f\x7f]/.test(file.name))throw Error('Sélectionne le PDF original (20 Mo maximum).');
  const bytes=new Uint8Array(await file.arrayBuffer());const sha=await v812Sha(bytes);v812CheckLive(live);
  const count=Math.ceil(bytes.length/v812Chunk);
  const meta={space_id:s.id,doc_key:key,file_name:file.name,size_bytes:bytes.length,sha256:sha,chunk_count:count};
