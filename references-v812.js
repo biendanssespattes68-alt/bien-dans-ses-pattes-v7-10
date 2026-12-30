@@ -70,6 +70,7 @@ function v812Open(s){if(v812CanUse(s)){current=v812Module;return render();}}
 async function v812Library(c,s,g){
  if(!v812CanUse(s))throw Error('Accès non autorisé.');
  const user=session.user.id,live=()=>v743Live(s,g,user)&&v812CanUse(s)&&current===v812Module&&c.isConnected;
+ if(typeof v813RulesPanel==='function')v813RulesPanel(c,s,live);
  const intro=el('div',null,c);intro.className='v812-intro';el('strong','Bibliothèque administrative privée',intro);
  el('p','Originaux PDF. Aucun lien public n’est créé. Ne partage que les documents que tu es autorisé à transmettre.',intro);
  const status=el('p','Vérification des documents…',c);status.setAttribute('role','status');
