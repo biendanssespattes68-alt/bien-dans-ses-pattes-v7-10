@@ -283,3 +283,17 @@ body[data-theme=dark] .v81-account-status[data-group=ready]{color:#8edcb0}body[d
 .v814-heading{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.45rem}
 .v814-period{border-top:1px solid var(--soft);margin-top:.65rem;padding:.65rem 0 .1rem}
 .v814-membership a{display:inline-block;padding:.65rem 0;color:var(--deep);text-decoration:underline;font-weight:650}
+
+/* V8.15 — private training document library */
+.v815-courses{display:grid;gap:1.1rem;margin:1rem 0}
+.v815-course{border:1px solid var(--soft);border-radius:16px;background:var(--surface);padding:clamp(.8rem,2vw,1.3rem);min-width:0}
+.v815-heading{border-left:4px solid var(--accent);padding-left:.9rem}
+.v815-heading h3{margin:0 0 .45rem;font-size:1.25rem}
+.v815-heading .v812-actions{margin:.4rem 0 .75rem}
+.v815-course .v812-grid{margin:.75rem 0;align-items:start}
+.v815-course .v812-card h4{font-size:1.12rem;line-height:1.4;margin:.65rem 0;overflow-wrap:anywhere}
+.v815-add{padding:.8rem;border:1px dashed var(--accent);border-radius:10px;background:var(--panel)}
+.v815-add summary{cursor:pointer;font-weight:700}
+.v815-add label,.v815-course .v812-card details label{display:block;margin:.7rem 0}
+.v815-add input:not([type=file]),.v815-course .v812-card details input:not([type=file]){display:block;width:100%;margin-top:.35rem}
+.v815-add input[type=file]{max-width:100%}

@@ -1,0 +1,30 @@
+'use strict';
+// Deterministic API tests with mock rows, no real personal data or network.
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0'),space={id:id(1),slug:'bdsp',role:'admin',owner:true},other={...space,id:id(2),slug:'ucrpd'},user=id(3),time='2026-12-30T12:00:00Z';
+const doc={id:id(4),space_id:space.id,course:'traceur',doc_key:'course_traceur_'+id(4).replaceAll('-',''),title:'Guide fictif',source_url:'https://www.canva.com/d/fixture',updated_at:time};
+const trail={id:id(5),space_id:space.id,owner_user_id:user,dog_name:'Charlotte',training_date:'2026-12-30',trail_number:1,updated_at:time,gpx_runner_path:null,gpx_dog_path:space.id+'/personal/'+id(6)+'/dog.gpx'};
+let active=true,wrong=false,stale=false,read=[doc],calls=[],clears=0;
+const ctx=vm.createContext({space,other,doc,trail,Date,Map,URL,console,session:{user:{id:user}},v81CanManage:s=>s.owner&&s.role==='admin',v743ValidId:s=>/^[0-9a-f-]{36}$/.test(s||''),v743Id:s=>s,live:()=>active,trainingFields:[['training_date'],['trail_number'],['distance_meters'],['duration_seconds'],['trail_age_minutes'],['environment']],gp:{save:async()=>({gpx_dog_path:trail.gpx_dog_path}),clearInbox:async()=>{clears++;}},api:async(path,method,payload)=>{calls.push({path,method,payload});if(stale)return [];if(path.startsWith('training_documents_v815'))return [{...doc,...payload,space_id:wrong?other.id:space.id}];if(path.startsWith('personal_training_records_v815'))return [{...trail,...payload,space_id:wrong?other.id:space.id}];throw Error(path);},v743Paged:async(table,query,order)=>{calls.push({table,query,order});return read;}});
+for(const f of ['references-v812.js','training-v815.js','personal-trails-v815.js'])vm.runInContext(fs.readFileSync(f,'utf8'),ctx);
+const run=x=>vm.runInContext(x,ctx);
+(async()=>{
+ assert.equal(run('v815CanUse(space)'),true);assert.equal(run('v815CanUse(other)'),false);assert.equal(run('v815TrailCanUse({...space,owner:false})'),false);
+ assert.equal(run('v815Courses.length'),3);assert.equal(run('v815Source("https://www.canva.com/d/fixture")'),'https://www.canva.com/d/fixture');
+ assert.equal(run('v815Source("https://drive.google.com/file/d/test/view")'),'https://drive.google.com/file/d/test/view');assert.equal(run('v815Source("https://www.canva.com.evil.example/d/x")'),null);assert.equal(run('v815Source("javascript:alert(1)")'),null);
+ assert.equal(run('v815ValidDoc(doc,space)'),true);assert.equal(run('v815ValidDoc({...doc,course:"educateur"},space)'),false);assert.equal(run('v812ValidKey(doc.doc_key)'),true);assert.equal(run('v812ValidKey("course_traceur_fake")'),false);
+ assert.equal((await run('v815Load(space)')).length,1);read=[{...doc,space_id:other.id}];await assert.rejects(run('v815Load(space)'),/incohérent/);read=[doc];
+ const d=await run('v815Save(space,"traceur","Guide fictif",doc.source_url,null,live)');assert.equal(d.doc_key,doc.doc_key);assert.equal(calls.at(-1).payload.space_id,space.id);
+ await run('v815Save(space,"traceur","Guide révisé",doc.source_url,doc,live)');assert.ok(calls.at(-1).path.includes('updated_at=eq.'));
+ assert.equal(run('v815TrailValid(space,trail)'),true);assert.equal(run('v815TrailValid(other,trail)'),false);assert.equal(run('v815TrailPath(space,trail.gpx_dog_path,"dog")'),true);assert.equal(run('v815TrailPath(space,trail.gpx_dog_path.replace("/personal",""),"dog")'),false);assert.equal(run('v815TrailPath(space,trail.gpx_dog_path,"runner")'),false);
+ const payload=run('v815TrailData({training_date:"2026-12-30",trail_number:1,distance_meters:112,participant_id:"fake",client_id:"fake"},"Charlotte","Lieu fictif")');assert.equal(payload.dog_name,'Charlotte');assert.ok(!('participant_id'in payload)&&!('client_id'in payload));ctx.payload=payload;
+ assert.throws(()=>run('v815TrailData({training_date:"2026-12-30",trail_number:1,distance_meters:-2},"Thalia","")'),/mesures/);
+ const saved=await run('v815TrailSave(space,{},payload,gp,live)');assert.equal(saved.dog_name,'Charlotte');assert.equal(calls.at(-1).path,'personal_training_records_v815');assert.equal(clears,1);
+ await run('v815TrailSave(space,trail,payload,gp,live)');assert.equal(calls.at(-1).method,'PATCH');assert.ok(calls.at(-1).path.includes('updated_at=eq.'));assert.equal(clears,2);
+ stale=true;await assert.rejects(run('v815TrailSave(space,trail,payload,gp,live)'),/non confirmé/);assert.equal(clears,2);stale=false;
+ wrong=true;await assert.rejects(run('v815TrailSave(space,{},payload,gp,live)'),/non confirmé/);assert.equal(clears,2);wrong=false;
+ active=false;await assert.rejects(run('v815TrailSave(space,{},payload,gp,live)'),/Contexte/);active=true;
+ assert.ok(calls.filter(c=>c.method==='POST'||c.method==='PATCH').every(c=>/^(training_documents_v815|personal_training_records_v815)/.test(c.path)));
+ const sql=fs.readFileSync('database/v815_personal_trails.sql','utf8'),app=fs.readFileSync('app.js','utf8'),html=fs.readFileSync('index.html','utf8');assert.match(sql,/AS RESTRICTIVE/);assert.match(sql,/DROP COLUMN participant_id/);assert.match(sql,/ENABLE ROW LEVEL SECURITY/);assert.match(app,/options.personal\?'personal\/'/);assert.match(app,/m!==v815TrailModule\|\|v815TrailCanUse\(s\)/);assert.ok(html.indexOf('personal-trails-v815.js')<html.indexOf('app.js?v='));
+ console.log('PASS : catalogue privé, sources sûres, dépôt métadonnées, pistes Thalia/Charlotte, périmètre, chemin GPX, concurrence et conservation de la boîte si échec, aucune écriture de présence/forfait.');
+})().catch(e=>{console.error(e);process.exitCode=1;});
