@@ -7,3 +7,5 @@
 - Le stockage de l'organigramme V8.16 est conservé sans suppression. Le nouveau module utilise les tables V8.17 ; migration additive, sans effacement de données.
 
 - Le refus explicite d’un portrait est conservé sur le profil partagé : initiale à la place du portrait, ajout bloqué côté application et base de données. Le retrait du refus exige la confirmation d’un changement d’accord.
+
+- La préférence « photo de dos uniquement, sans visage visible » autorise une image seulement après confirmation manuelle ; aucune détection automatique du visage n’est effectuée.
