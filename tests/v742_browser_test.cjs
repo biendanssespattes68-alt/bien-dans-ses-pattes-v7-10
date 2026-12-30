@@ -20,7 +20,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  else if(p.endsWith('/get_my_client_profile'))value=profiles;
  else if(p.endsWith('/get_my_dogs'))value=[{dog_id:dog,client_id:a,name:'Chien fictif',breed:'Beauceron'}];
  else if(p.endsWith('/get_my_appointments')||p.endsWith('/get_my_training_v82')||p.endsWith('/get_profile_photo_targets_v8'))value=[];
- else if(p==='/rest/v1/ami_examiner_authorizations'||p==='/rest/v1/ami_memberships')value=[];
+ else if(p==='/rest/v1/ami_examiner_authorizations'||p==='/rest/v1/afc_memberships_v814')value=[];
  else if(p.endsWith('/get_dashboard_stats'))value={active_clients:1,active_dogs:1,active_packages:1,remaining_sessions:2,upcoming_sessions:1};
  else if(p==='/rest/v1/clients')value=[{id:a,firstname:'Élève',lastname:'Fictif'}];
  else if(p==='/rest/v1/dogs')value=[{id:dog,client_id:a,name:'Chien fictif'}];

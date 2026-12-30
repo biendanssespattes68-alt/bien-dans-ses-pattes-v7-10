@@ -277,3 +277,9 @@ body[data-theme=dark] .v81-account-status[data-group=ready]{color:#8edcb0}body[d
 .v813-rule-status{margin:.45rem 0;overflow-wrap:anywhere;font-size:.85rem}
 .v813-rule-status:empty{display:none}
 .v813-rule-card input[type=url]{width:100%;max-width:100%}
+
+/* V8.14 — AFC verification only for examination candidates */
+.v814-membership{margin:.65rem 0;padding:.85rem;border:1px solid var(--soft);border-radius:12px;min-width:0;background:var(--panel)}
+.v814-heading{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.45rem}
+.v814-period{border-top:1px solid var(--soft);margin-top:.65rem;padding:.65rem 0 .1rem}
+.v814-membership a{display:inline-block;padding:.65rem 0;color:var(--deep);text-decoration:underline;font-weight:650}

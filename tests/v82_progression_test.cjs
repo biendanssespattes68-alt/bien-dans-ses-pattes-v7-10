@@ -26,14 +26,10 @@ const ev=source=>vm.runInContext(source,context);
  assert.match(ev('v82AmiEvidenceError({...base,ami_eliminatory:true})'),/incompatible/);
  assert.match(ev('v82AmiEvidenceError({...base,ami_score:null})'),/score/);
  assert.match(ev('v82AmiEvidenceError(base,{authorized:false})'),/Habilitation/);
- assert.match(ev('v82AmiEvidenceError(base,{member:false})'),/Inscription/);
+ assert.match(ev('v82AmiEvidenceError(base,{member:false})'),/Adhésion AFC/);
  assert.equal(ev('v82AmiEvidenceError({...base,result:"failed",ami_score:39})'),null);
  assert.match(ev('v82AmiEvidenceError({...base,result:"failed"})'),/incohérent/);
  assert.equal(ev('v82AmiEvidenceError({result:"planned"})'),null);
- context.member={status:'registered',verified_at:'2020-01-01',verified_by:'examiner',registration_date:'2019-01-01',expiry_date:'2021-01-01'};
- assert.equal(ev('v82AmiMemberValid(member,"2020-01-01")'),true);
- assert.equal(ev('v82AmiMemberValid(member,"2022-01-01")'),false);
- assert.equal(ev('v82AmiMemberValid({...member,verified_by:null},"2020-01-01")'),false);
  // Explicit scope and identity guard; mock data only. No UI or network side effects.
  context.scope={id:'space1'};context.allowed=new Set(['own']);context.root={};let calls=0;
  context.api=async(path,method,payload)=>{calls++;assert.equal(path,'rpc/get_my_training_v82');assert.equal(method,'POST');assert.equal(payload.p_space_id,'space1');return [{space_id:'foreign',client_id:'own'}];};
