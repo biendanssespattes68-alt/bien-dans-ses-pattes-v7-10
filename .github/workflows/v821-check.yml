@@ -1,0 +1,28 @@
+name: V8.21 checks
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check app.js
+          node --check session-v821.js
+          node --check gpx-auto-v821.js
+          node --check gpx-inbox-v819.js
+          node tests/v821_session_test.cjs
+          node tests/v821_gpx_test.cjs
+          node tests/v815_core_test.cjs
+      - run: npm install --no-save --ignore-scripts playwright@1.62.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/v815_browser_test.cjs
+      - run: node tests/v821_browser_test.cjs

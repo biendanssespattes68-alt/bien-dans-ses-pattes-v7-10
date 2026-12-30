@@ -54,10 +54,10 @@ async function v819Local(){
  const cache=await caches.open('gpx-inbox-v1'),keys=await cache.keys();
  return keys.map(key=>({cache,key}));
 }
-async function v819SyncLocal(s){
+async function v819SyncLocal(s,automatic=false){
  const ctx=v819Context(s),local=await v819Local();ctx.check();
  if(!local.length)return {done:0,errors:[]};
- if(!confirm('Enregistrer '+local.length+' fichier(s) de cet appareil dans la structure « '+(names[s.slug]||s.name)+' » avec ton compte ?'))return {done:0,errors:[],cancelled:true};
+ if(!(automatic&&v821AutoScope(s))&&!confirm('Enregistrer '+local.length+' fichier(s) de cet appareil dans la structure « '+(names[s.slug]||s.name)+' » avec ton compte ?'))return {done:0,errors:[],cancelled:true};
  let done=0;const errors=[];
  for(const {cache,key} of local){
   let name='GPX';
@@ -81,13 +81,26 @@ async function v819Reception(c,s,g){
  const ctx=v819Context(s),live=()=>g===generation&&c.isConnected&&current==='Réception GPX'&&session?.user?.id===ctx.uid;
  el('p','Boîte de réception sécurisée en ligne — retrouve tes fichiers sur tous tes appareils avec le même compte et la même structure.',c);
  if(v815TrailCanUse(s)){button(c,'Mon propre binôme — Thalia ou Charlotte',()=>v815TrailOpen(s,true)).className='v812-primary';button(c,'Mes pistes personnelles existantes',()=>v815TrailOpen(s));}
+ const settings=el('div',null,c);settings.className='card';
+ el('h3','Partage et affectation nominative',settings);
+ el('p','Les paires Dog/Runner au nom exact du binôme et à la date de la séance sont affectables si la présence et les tracés concordent. Les autres restent en attente; aucune présence ni aucun forfait n’est modifié.',settings);
+ button(settings,'Analyser et affecter les paires reconnues',async()=>{if(!live())return;const r=await v821Process(s,false);if(live()){await refresh();notice(v821ProcessMessage(r));}});
+ if(v821Trusted){
+  const enabled=v821AutoScope(s);
+  button(settings,enabled?'Désactiver le partage automatique':'Activer le partage automatique pour cette structure',async()=>{
+   if(!live())return;
+   if(!enabled&&!confirm('Sur cet appareil privé, envoyer les prochains GPX partagés vers '+(names[s.slug]||s.name)+' et affecter les paires certaines sans confirmation ?'))return;
+   if(!enabled&&(await v819Local()).length){const x=await v819SyncLocal(s);if(x.cancelled||x.errors.length){notice(v819SyncMessage(x));return;}}
+   ctx.check();await v821AutoSet(s,!enabled);await render();
+  });
+ }else el('p','Pour automatiser les prochains partages, active « Rester connecté » lors de ta prochaine connexion sur cet appareil privé.',settings);
  const box=el('div',null,c);box.className='card';
  const input=field(box,'Importer des fichiers GPX','','file');input.multiple=true;input.accept='.gpx,application/gpx+xml';
  button(box,'Importer et sauvegarder en ligne',async()=>{
   if(!live())return;const files=Array.from(input.files||[]);if(!files.length)throw Error('Sélectionne un ou plusieurs GPX.');
   let count=0;const errors=[];
   for(const file of files){try{ctx.check();await v819Import(s,file);count++;}catch(e){errors.push(file.name+' : '+e.message);}}
-  if(live()){if(!errors.length)await render();else await refresh();notice(count+' fichier(s) confirmé(s) en ligne.'+(errors.length?' Non sauvegardés : '+errors.join(' ; '):''));}
+  if(live()){if(v821AutoScope(s)&&!errors.length){const r=await v821Process(s,true);errors.push(...r.errors);await refresh();notice(count+' fichier(s) confirmé(s). '+v821ProcessMessage(r));return;}if(!errors.length)await render();else await refresh();notice(count+' fichier(s) confirmé(s) en ligne.'+(errors.length?' Non sauvegardés : '+errors.join(' ; '):''));}
  });
  const localBox=el('div',null,c),list=el('div',null,c);let seq=0;
  button(c,'Actualiser les tracés en ligne',()=>refresh());
@@ -115,8 +128,15 @@ async function v819Reception(c,s,g){
    button(card,'Retirer de la boîte',async()=>{if(!confirm('Retirer définitivement ce fichier en attente ? Les fiches déjà enregistrées ne sont pas modifiées.'))return;await v819Remove(s,row);if(live())await render();});
   }
  }
+ if(v821AutoScope(s)&&!busy){
+  busy=true;
+  try{const sync=await v819SyncLocal(s,true);if(live()){const result=await v821Process(s,true);if(live()&&(sync.done||sync.errors.length||result.done||result.errors.length))notice(v819SyncMessage(sync)+' '+v821ProcessMessage(result));}}
+  catch(e){if(live())notice(e.message);}
+  finally{busy=false;}
+ }
  await refresh();
  // Recheck on tab focus, without polling or altering any open editor.
  const focus=()=>{if(!live()){window.removeEventListener('focus',focus);return;}if(!busy)void refresh().catch(e=>{if(live())notice(e.message);});};
  window.addEventListener('focus',focus);
 }
+
