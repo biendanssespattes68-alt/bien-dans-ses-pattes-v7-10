@@ -31,7 +31,7 @@ const xml=(a,b)=>'<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg><t
   }
   if(table==='training_records'){
    if(m==='POST'){const d=req.postDataJSON();assert.equal(d.participant_id,participant);writes.push(d);database.records.push(d);return fulfill([d]);}
-   return fulfill(database.records.filter(x=>(!q.has('id')||q.get('id')==='eq.'+x.id)&&(!q.has('participant_id')||q.get('participant_id')==='eq.'+x.participant_id)));
+   return fulfill(database.records.filter(x=>(!q.has('id')||q.get('id')==='eq.'+x.id)&&(!q.has('participant_id')||q.get('participant_id')==='eq.'+x.participant_id||q.get('participant_id').startsWith('in.(')&&q.get('participant_id').slice(4,-1).split(',').includes(x.participant_id))));
   }
   if(p.includes('/storage/v1/object/')){const key=p.replace('/authenticated/','/');if(m==='POST'){database.objects.set(key,req.postDataBuffer());return fulfill({Key:key});}const b=database.objects.get(key);return r.fulfill({status:b?200:404,body:b||''});}
   if(p.endsWith('/get_dashboard_stats'))return fulfill({active_clients:1,active_dogs:1});
@@ -42,7 +42,7 @@ const xml=(a,b)=>'<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg><t
  };
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
  await context.route('**/*',route);const page=await context.newPage();page.on('pageerror',e=>failures.push(e.message));page.setDefaultTimeout(15000);
- await page.goto(origin);await page.locator('input[type=email]').fill('fiction@example.invalid');await page.locator('input[type=password]').fill('fiction');await page.getByLabel(/Rester connecté/).check();await page.getByRole('button',{name:'Se connecter'}).click();await page.locator('#mobile-nav').getByRole('button',{name:'Menu'}).waitFor();await page.locator('#mobile-nav').getByRole('button',{name:'Menu'}).click();
+ await page.goto(origin);await page.locator('input[type=email]').fill('fiction@example.invalid');await page.locator('input[type=password]').fill('fiction');await page.getByLabel(/Rester connecté/).check();await page.getByRole('button',{name:'Se connecter'}).click();await page.locator('#mobile-nav').getByRole('button',{name:'Menu'}).waitFor();await page.waitForFunction(()=>Object.keys(localStorage).some(k=>k.startsWith('bdsp:v821:session:')));await page.locator('#mobile-nav').getByRole('button',{name:'Menu'}).click();
  await page.locator('#nav').getByRole('button',{name:/Réception GPX/}).click();await page.getByRole('button',{name:/Activer le partage automatique/}).waitFor();
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:/Activer le partage automatique/}).click();await page.getByRole('button',{name:/Désactiver le partage automatique/}).waitFor();
  // Actual CacheStorage share staging, with both tracks delivered by the share target.
@@ -50,7 +50,7 @@ const xml=(a,b)=>'<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg><t
  await page.goto(origin+'/?gpx=ok');await page.getByText('Aucun fichier en attente dans cette structure.',{exact:true}).waitFor();assert.equal(database.records.length,1);assert.equal(database.inbox.length,0);assert.equal(database.objects.size,2);
  assert.equal(await page.locator('input[type=password]').count(),0);
  await page.reload();await page.locator('#mobile-nav').getByRole('button',{name:'Menu'}).waitFor();
- const pc=await browser.newContext({viewport:{width:1280,height:800}});await pc.route('**/*',route);const desktop=await pc.newPage();await desktop.goto(origin);await desktop.locator('input[type=email]').fill('fiction@example.invalid');await desktop.locator('input[type=password]').fill('fiction');await desktop.getByRole('button',{name:'Se connecter'}).click();await desktop.locator('#nav').getByRole('button',{name:'Suivi pédagogique',exact:true}).click();await desktop.getByText(/Elodie Fictive · Luna/).first().waitFor();
+ const pc=await browser.newContext({viewport:{width:1280,height:800}});await pc.route('**/*',route);const desktop=await pc.newPage();await desktop.goto(origin);await desktop.locator('input[type=email]').fill('fiction@example.invalid');await desktop.locator('input[type=password]').fill('fiction');await desktop.getByRole('button',{name:'Se connecter'}).click();await desktop.locator('#nav').getByRole('button',{name:'Suivi pédagogique',exact:true}).click();await desktop.locator('#content .card strong').filter({hasText:/Elodie Fictive · Luna/}).first().waitFor();
  await page.locator('#mobile-nav').getByRole('button',{name:'Menu'}).click();await page.locator('#mobile-actions').getByRole('button',{name:'Déconnexion'}).click();await page.locator('input[type=password]').waitFor();assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('bdsp:v821:session:'))),false);
  assert.equal(writes.length,1);assert.deepEqual(failures,[]);await pc.close();await context.close();console.log('PASS : mobile share, persisted session, auto assignment, desktop pedagogical history, logout.');
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
