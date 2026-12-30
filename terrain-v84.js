@@ -132,14 +132,20 @@ async function v84Terrain(c,s,g){
    staffFilter?.register(card,p);
    if(typeof v85ParticipantTools==='function')v85ParticipantTools(card,s,data,p,active);
    if(!dog)el('p','Chien non associé',card);
-   const activeDogs=data.dogs.filter(d=>v84ActiveDog(p,client,d));
+   const dogOptions=typeof v87DogOptions==='function'?v87DogOptions(data,p):{available:data.dogs.filter(d=>v84ActiveDog(p,client,d)),suggested:null};
+   const activeDogs=dogOptions.available;
    if(v84CanAssociate(r,p,client)){
     if(activeDogs.length){
-     const choice=select(card,'Associer le chien',[['','Choisir le chien'],...activeDogs.map(d=>[d.id,d.name])]);choice.value='';
+     const choice=select(card,'Associer le chien',[['','Choisir le chien'],...activeDogs.map(d=>[d.id,d.name])]);choice.value=dogOptions.suggested?.id||'';
+     if(dogOptions.suggested)el('p','Chien proposé : '+dogOptions.suggested.name+' — seul chien actif. Confirme pour enregistrer.',card).className='v85-muted';
+     else if(activeDogs.length>1&&typeof v87LastDog==='function'){
+      const hint=el('p','',card);hint.className='v85-muted';
+      button(card,'Proposer le dernier chien utilisé',async()=>{if(!active())return;hint.textContent='Recherche…';try{const last=await v87LastDog(s,r,p,activeDogs);if(!active())return;if(last?.dog){choice.value=last.dog.id;hint.textContent='Proposé : '+last.dog.name+' (dernière présence le '+v85DateLabel(last.date)+'). Vérifie avant de confirmer.';}else hint.textContent='Aucun dernier chien certain. Choisis le chien présent.';}catch{if(active())hint.textContent='Historique indisponible. Choisis le chien manuellement.';}});
+     }
      button(card,'Confirmer le binôme',async()=>{const chosen=activeDogs.find(d=>d.id===choice.value);if(!chosen)throw Error('Choisis le chien du participant.');
       if(!confirm('Associer '+chosen.name+' à '+name+' pour cette séance ? Aucun décompte.'))return;
-      await mutate(p,async({newest,r:rr,p:pp,c:cc})=>{if(!v84CanAssociate(rr,pp,cc)||!newest.dogs.some(d=>d.id===chosen.id&&v84ActiveDog(pp,cc,d)))throw Error('Association non autorisée.');await v84Patch(s,pp,{dog_id:chosen.id});},'Binôme associé. Aucun forfait décompté.');});
-    }else el('p','Aucun chien actif : compléter la fiche élève.',card);
+      await mutate(p,async({newest,r:rr,p:pp,c:cc})=>{if(!v84CanAssociate(rr,pp,cc)||!newest.dogs.some(d=>d.id===chosen.id&&v84ActiveDog(pp,cc,d))||newest.participants.some(x=>x.id!==pp.id&&x.dog_id===chosen.id))throw Error('Association non autorisée.');await v84Patch(s,pp,{dog_id:chosen.id});},'Binôme associé. Aucun forfait décompté.');});
+    }else el('p','Aucun chien actif disponible pour cette participation. Vérifie la fiche élève et les autres inscriptions.',card);
    }
    const passes=data.passes.filter(q=>q.client_id===p.client_id&&v84PassNames[q.service_id]&&q.active);
    if(passes.length){const bal=el('div',null,card);bal.className='v84-balances';
