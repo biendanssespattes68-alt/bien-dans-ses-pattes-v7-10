@@ -68,6 +68,32 @@ function v743RenderGifts(parent,rows,dogs){v743List(parent,v743SortDate(rows,'is
 function v743RenderPayments(parent,rows,ctx,clientId){const editable=ctx&&typeof v88DossierEditor==='function'&&v87CanUse(ctx.s);if(editable)button(parent,'Saisir un règlement hors forfait',()=>v88DossierEditor(parent,ctx,clientId,{packageId:'__unit'}));v743List(parent,v743SortDate(rows,'payment_date'),(list,r)=>{const item=v743Item(list,v743Money(r.amount),v743Label(r.status),v743StatusValid(r.status));if(r.payment_date)v743Line(item,'Date',v742Date(r.payment_date));v743Line(item,'Mode',v743Label(r.payment_method));v743Line(item,'Référence',r.reference);v743Details(item,'Notes',r.notes);if(editable){if(['received','pending'].includes(r.status))button(item,'Modifier le règlement',()=>v88DossierEditor(item,ctx,clientId,{payment:r}));v88History(item,ctx.s,r,ctx.live);}},'Aucun règlement détaillé enregistré. Le statut historique des forfaits reste affiché dans la section Forfaits.');}
 function v743RenderNotifications(parent,rows){v743List(parent,v743SortDate(rows,'created_at'),(list,r)=>{const item=v743Item(list,({package_renewal_2:'Renouvellement de forfait',appointment_reminder:'Rappel de rendez-vous'})[r.notification_type]||'Notification '+(r.channel||''),r.status==='failed'?'Échec':v743Label(r.status),v743StatusValid(r.status));if(r.scheduled_at)v743Line(item,'Prévue',v742Timestamp(r.scheduled_at));if(r.sent_at)v743Line(item,'Envoyée',v742Timestamp(r.sent_at));if(r.attempts!=null)v743Line(item,'Tentatives',r.attempts);},'Aucune notification enregistrée.');}
 function v743RenderMedia(parent,rows,dogs){v743List(parent,v743SortDate(rows,'capture_date'),(list,r)=>{const item=v743Item(list,r.title||v743Label(r.media_type),r.withdrawn_at?'Retiré':v743Label(r.moderation_status),v743StatusValid(r.moderation_status));v743Line(item,'Type',v743Label(r.media_type));if(r.capture_date)v743Line(item,'Capturé le',v742Timestamp(r.capture_date));v743Line(item,'Chien',v743DogName(dogs,r.dog_id));v743Line(item,'Partagé avec l’élève',r.share_with_client?'Oui':'Non');v743Details(item,'Description',r.description);if(!r.withdrawn_at&&r.file_path&&r.storage_type==='supabase'&&typeof galleryOpen==='function')galleryOpen(item,r,true);},'Aucune photo ou vidéo liée au dossier.');}
+// Personal tracks remain independent from participant, reservation and package data.
+// Only the owner's actual linked BDSP client dossier is eligible for this read.
+function v820OwnTrailDossier(ctx,row){
+ return ctx.s.slug==='bdsp'&&ctx.s.role==='admin'&&row.space_id===ctx.s.id&&row.user_id===ctx.user&&typeof v815TrailCanUse==='function'&&v815TrailCanUse(ctx.s);
+}
+async function v820DossierTrails(ctx,row){
+ if(!ctx.live()||!v820OwnTrailDossier(ctx,row))throw Error('Contexte non autorisé.');
+ const records=await v743Paged('personal_training_records_v815','space_id=eq.'+v743Id(ctx.s.id)+'&owner_user_id=eq.'+v743Id(ctx.user)+'&select=*','training_date.desc,trail_number.desc,id.asc');
+ if(!ctx.live()||!Array.isArray(records)||records.some(r=>!v815TrailValid(ctx.s,r)))throw Error('Historique personnel incohérent.');
+ return records;
+}
+function v820RenderDossierTrails(parent,ctx,row,records){
+ const live=()=>ctx.live()&&v820OwnTrailDossier(ctx,row)&&parent.isConnected;
+ el('p','Entraînements personnels, sans inscription ni décompte de forfait.',parent);
+ button(parent,'Ouvrir mes pistes personnelles',()=>{if(live())return v815TrailOpen(ctx.s);});
+ v743List(parent,records,(list,r)=>{
+  const item=v743Item(list,[v742Date(r.training_date),'Piste '+r.trail_number,r.dog_name].join(' · '),'Personnelle','valid');
+  v743Line(item,'Lieu',r.location);v743Line(item,'Distance',r.distance_meters!=null?r.distance_meters+' m':null);
+  v743Line(item,'Durée',r.duration_seconds!=null?formatGPXDuration(r.duration_seconds):null);
+  v743Line(item,'GPX enregistrés',[r.gpx_runner_path?'Traceur':null,r.gpx_dog_path?'Binôme':null].filter(Boolean).join(' et ')||'Aucun GPX');
+  v743Line(item,'Résultat',r.result);v743Line(item,'Retour pédagogique',r.instructor_feedback);v743Line(item,'Prochains objectifs',r.next_objectives);
+  if(r.created_at)v743Line(item,'Enregistrée le',v742Timestamp(r.created_at));
+  button(item,'Consulter / modifier cette piste',()=>{if(live()&&v815TrailValid(ctx.s,r))return v820TrailOpenRecord(ctx.s,r.id);});
+  button(item,'Bilan PDF de la piste personnelle',()=>{if(live()&&v815TrailValid(ctx.s,r))return printPedagogy(ctx.s,[r],[],[],[],[],undefined,{personal:true,live});});
+ },'Aucune piste personnelle enregistrée.');
+}
 async function v743OpenDossier(s,clientId,origin='directory'){
  const terrain=origin==='terrain'&&typeof v84FieldModule!=='undefined'&&current===v84FieldModule&&v84CanUse(s);
  const certificates=origin==='certificates'&&typeof v86CertModule!=='undefined'&&current===v86CertModule&&v86CanUse(s);
@@ -81,10 +107,10 @@ async function v743OpenDossier(s,clientId,origin='directory'){
   const rows=await api(`clients?space_id=eq.${v743Id(s.id)}&id=eq.${v743Id(clientId)}&select=id,space_id,person_id,user_id,firstname,lastname,email,phone,address,postal_code,city,birth_date,private_notes,active,created_at,archived_at,archive_reason,image_rights_consent,image_rights_consent_at,image_rights_revoked_at`);
   if(!ctx.live())return;const row=rows.find(x=>x.id===clientId&&x.space_id===s.id);if(!row)throw Error('Dossier introuvable ou accès refusé.');
   title.textContent=person(row)||'Dossier élève';v743Badge(head,row.active?'Actif':'Inactif / archivé',row.active?'valid':'inactive');
-  const finance=s.slug==='bdsp'&&user===v743Owner,metrics=el('div',null,c);metrics.className='v743-overview';const nextMetric=v743Metric(metrics,'Prochaine séance'),dogMetric=v743Metric(metrics,'Chiens actifs'),certMetric=v743Metric(metrics,'Certificats obtenus'),packageMetric=finance?v743Metric(metrics,'Séances restantes (forfaits valides)'):null;
+  const ownTrails=v820OwnTrailDossier(ctx,row),finance=s.slug==='bdsp'&&user===v743Owner,metrics=el('div',null,c);metrics.className='v743-overview';const nextMetric=v743Metric(metrics,'Prochaine séance'),dogMetric=v743Metric(metrics,'Chiens actifs'),certMetric=v743Metric(metrics,'Certificats obtenus'),packageMetric=finance?v743Metric(metrics,'Séances restantes (forfaits valides)'):null;const personalMetric=ownTrails?v743Metric(metrics,'Pistes personnelles'):null;
   const grid=el('div',null,c);grid.className='v743-grid';const identity=v743Section(grid,'Coordonnées et compte');identity.body.replaceChildren();v743RenderIdentity(identity.body,ctx,row);if(typeof v8PhotoPanel==='function')void v8PhotoPanel(identity.body,s,row.id,ctx.g??generation,null,ctx.reopen);
-  const upcoming=v743Section(grid,'Prochaines séances');const packs=finance?v743Section(grid,'Forfaits et historique'):null;const certs=v743Section(grid,'Diplômes et certificats');const dogSection=v743Section(grid,'Chiens');const history=v743Section(grid,'Historique des séances');const training=v743Section(grid,'Suivi pédagogique');const feedback=v743Section(grid,'Retours de l’élève');const docs=v743Section(grid,'Documents');const gifts=s.slug==='bdsp'?v743Section(grid,'Bons cadeaux'):null;const payments=finance?v743Section(grid,'Règlements enregistrés'):null;const afc=finance&&row.person_id?v743Section(grid,'Adhésion AFC (si examen)'):null;const reminders=v743Section(grid,'Rappels et notifications');const media=v743Section(grid,'Photos et vidéos');
-  v743Jump(nextMetric,upcoming,'prochaines séances');v743Jump(dogMetric,dogSection,'chiens');v743Jump(certMetric,certs,'diplômes et certificats');v743Jump(packageMetric,packs,'forfaits');
+  const upcoming=v743Section(grid,'Prochaines séances');const packs=finance?v743Section(grid,'Forfaits et historique'):null;const certs=v743Section(grid,'Diplômes et certificats');const dogSection=v743Section(grid,'Chiens');const history=v743Section(grid,'Historique des séances');const training=v743Section(grid,ownTrails?'Suivi pédagogique · séances':'Suivi pédagogique');const personal=ownTrails?v743Section(grid,'Mes pistes personnelles',true):null;const feedback=v743Section(grid,'Retours de l’élève');const docs=v743Section(grid,'Documents');const gifts=s.slug==='bdsp'?v743Section(grid,'Bons cadeaux'):null;const payments=finance?v743Section(grid,'Règlements enregistrés'):null;const afc=finance&&row.person_id?v743Section(grid,'Adhésion AFC (si examen)'):null;const reminders=v743Section(grid,'Rappels et notifications');const media=v743Section(grid,'Photos et vidéos');
+  v743Jump(nextMetric,upcoming,'prochaines séances');v743Jump(dogMetric,dogSection,'chiens');v743Jump(certMetric,certs,'diplômes et certificats');v743Jump(packageMetric,packs,'forfaits');v743Jump(personalMetric,personal,'pistes personnelles');
   const dogs=v743LoadDogs(row.id),safeDogs=dogs.catch(()=>[]),appointments=v743Appointments(s,row.id),certRows=v743Scoped('certifications',s,row.id,'id,space_id,client_id,dog_id,certification_name,issuing_organization,level,exam_date,result,attempt_number,examiner_name,certificate_number,expiry_date,observations,private_notes,ami_grid_reference,ami_score,ami_min_score,ami_eliminatory,ami_traceur_name,ami_exam_location,ami_recognition_status,ami_submission_date,ami_recognition_date');
   const work=[];work.push(v743SectionWork(ctx,dogSection,dogs,(body,data)=>{dogMetric.textContent=data.filter(d=>d.active).length;v743RenderDogs(body,data);}));
   work.push(v743SectionWork(ctx,upcoming,Promise.all([appointments,safeDogs]),(body,[data,d])=>{nextMetric.textContent=data.upcoming.length?v742Timestamp(data.upcoming[0].session.start_at):'Aucune';v743RenderAppointments(body,data.upcoming,d);}));
@@ -92,6 +118,7 @@ async function v743OpenDossier(s,clientId,origin='directory'){
   work.push(v743SectionWork(ctx,certs,Promise.all([certRows,safeDogs]),(body,[data,d])=>{certMetric.textContent=data.filter(x=>x.result==='passed').length;v743RenderCerts(body,ctx,data,d);}));
   if(packs)work.push(v743SectionWork(ctx,packs,v743Packages(ctx,row),(body,data)=>{const valid=data.items.filter(x=>v742PackageStatus(x)==='Valide');packageMetric.textContent=valid.some(x=>x.remaining_sessions==null)?'À vérifier':valid.reduce((sum,p)=>sum+Number(p.remaining_sessions),0);v743RenderPackages(body,ctx,data);}));
   work.push(v743SectionWork(ctx,training,appointments.then(async data=>[await v743Batch('training_records','participant_id',data.participants.map(p=>p.id),'id,participant_id,training_date,trail_number,distance_meters,duration_seconds,result,instructor_feedback,next_objectives,exercise_type,objectives,environment,difficulty,difficulties_observed,private_notes'),data,await safeDogs]),(body,[records,data,d])=>v743RenderTraining(body,records,data,d)));
+  if(personal)work.push(v743SectionWork(ctx,personal,v820DossierTrails(ctx,row),(body,records)=>{personalMetric.textContent=records.length;v820RenderDossierTrails(body,ctx,row,records);}));
   work.push(v743SectionWork(ctx,feedback,appointments.then(data=>v743Batch('training_feedback','participant_id',data.participants.map(p=>p.id),'id,participant_id,satisfaction,perceived_difficulty,feelings,dog_observations,difficulties,questions,personal_objectives,created_at')),v743RenderFeedback));
   work.push(v743SectionWork(ctx,docs,Promise.all([v743Scoped('documents',s,row.id,'id,space_id,client_id,dog_id,title,category,document_number,content,file_path,document_date,expiry_date,status,share_with_client'),safeDogs]),(body,[data,d])=>v743RenderDocuments(body,data,d)));
   if(gifts)work.push(v743SectionWork(ctx,gifts,Promise.all([v743Scoped('gift_vouchers',s,row.id,'id,space_id,client_id,dog_id,title,description,issued_date,expiry_date,status,eligible_activity,max_duration_minutes'),safeDogs]),(body,[data,d])=>v743RenderGifts(body,data,d)));
@@ -100,7 +127,8 @@ async function v743OpenDossier(s,clientId,origin='directory'){
   work.push(v743SectionWork(ctx,reminders,v743Scoped('notifications',s,row.id,'id,space_id,client_id,notification_type,channel,status,scheduled_at,sent_at,attempts,created_at'),v743RenderNotifications));
   work.push(v743SectionWork(ctx,media,Promise.all([v743Scoped('media_files',s,row.id,'id,space_id,client_id,dog_id,title,description,media_type,storage_type,file_path,original_filename,capture_date,share_with_client,moderation_status,withdrawn_at'),safeDogs]),(body,[data,d])=>v743RenderMedia(body,data,d)));
   await Promise.all(work);if(!ctx.live())return;
-  for(const metric of [nextMetric,dogMetric,certMetric,packageMetric])if(metric?.textContent==='…')metric.textContent='Indisponible';
+  for(const metric of [nextMetric,dogMetric,certMetric,packageMetric,personalMetric])if(metric?.textContent==='…')metric.textContent='Indisponible';
   notice(ctx.failed?'Fiche chargée partiellement : '+ctx.failed+' rubrique(s) indisponible(s).':'Fiche complète chargée · '+v742Timestamp(new Date().toISOString()));
  }catch(e){if(ctx.live())notice('Impossible de consulter cette fiche : '+e.message);}
 }
+

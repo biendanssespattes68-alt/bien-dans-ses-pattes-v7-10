@@ -30,6 +30,10 @@ async function v815TrailSave(s,row,d,gp,live){
 function v815TrailOpen(s,create=false,dog=''){
  if(!v815TrailCanUse(s))return;v815TrailStart=create?{space:s.id,user:session.user.id,dog}:null;current=v815TrailModule;return render();
 }
+function v820TrailOpenRecord(s,id){
+ if(!v815TrailCanUse(s)||!v743ValidId(id))return;
+ v815TrailStart={space:s.id,user:session.user.id,id};current=v815TrailModule;return render();
+}
 async function v815TrailLibrary(c,s,g){
  if(!v815TrailCanUse(s))throw Error('Accès non autorisé.');
  const user=session.user.id,live=()=>v743Live(s,g,user)&&v815TrailCanUse(s)&&current===v815TrailModule&&c.isConnected;
@@ -54,7 +58,10 @@ async function v815TrailLibrary(c,s,g){
  button(top,'Nouvelle piste personnelle',()=>edit()).className='v812-primary';
  button(top,'Piste avec Thalia',()=>edit({},'Thalia'));
  button(top,'Piste avec Charlotte',()=>edit({},'Charlotte'));
- if(initial&&initial.space===s.id&&initial.user===user)edit({},initial.dog);
+ if(initial&&initial.space===s.id&&initial.user===user){
+  if(initial.id){const target=rows.find(r=>r.id===initial.id);if(target){edit(target);editor.scrollIntoView({block:'start',behavior:'smooth'});}else el('p','Cette piste personnelle n’est plus disponible. Consulte l’historique.',editor);}
+  else edit({},initial.dog);
+ }
  const report=el('section',null,c);report.className='card';el('h3','Historique de mes pistes',report);
  const filters=el('div',null,report);filters.className='v811-filters';
  const dog=select(filters,'Chien',[['','Tous mes chiens'],...names.map(n=>[n,n])]);
