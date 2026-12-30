@@ -336,3 +336,6 @@ body[data-theme=dark] .v81-account-status[data-group=ready]{color:#8edcb0}body[d
 .v817-card-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:.35rem;margin-top:auto;padding-top:.45rem}.v817-card-actions button{font-size:.83rem;padding:.45rem .65rem}
 .v817-editor{margin:1rem 0}.v817-editor textarea{width:100%;display:block;padding:.6rem;box-sizing:border-box;background:var(--panel);color:var(--deep);border:1px solid var(--soft);border-radius:8px}.v817-note{font-size:.88rem}
 @media(max-width:550px){.v817-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:.55rem}.v817-person{padding:.75rem .4rem}.v817-quals{grid-template-columns:1fr}.v817-lead .v817-avatar{width:112px;height:112px}.v817-board{padding:.6rem}}
+
+
+#content label:has(input[type=checkbox]) input[type=checkbox]{display:inline-block;width:20px;min-height:20px;height:20px;margin:0 8px;vertical-align:middle}
