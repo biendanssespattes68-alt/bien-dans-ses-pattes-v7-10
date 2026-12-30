@@ -226,3 +226,14 @@ body[data-theme=dark] .v81-account-status[data-group=ready]{color:#8edcb0}body[d
 #content .v89-session-link:hover{background:var(--soft);color:var(--deep)}
 .v89-session-link span{font-weight:400;font-size:.86rem}.v89-count{display:block;color:var(--accent);font-size:1.15rem}
 @media(max-width:680px){.v89-workspace{grid-template-columns:1fr}.v89-welcome{padding:18px}.v89-quick{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* V8.10 — finalisation de séance et présence sans forfait */
+.v810-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:7px;margin:12px 0}
+.v810-summary>div{display:grid;gap:4px;padding:10px 6px;border-radius:10px;border:1px solid var(--soft);background:var(--panel);text-align:center}
+.v810-summary strong{font-size:1.45rem;color:var(--accent);line-height:1}.v810-summary span{font-size:.77rem}
+.v810-summary [data-kind=check]{border:2px solid var(--highlight)}
+.v810-complete{padding:9px 12px;border-left:4px solid #48925c;background:var(--soft);border-radius:8px}
+.v810-review{padding:12px;margin:12px 0;border:1px solid var(--soft);border-radius:12px;background:var(--surface)}
+.v810-review summary{font-weight:650;cursor:pointer;padding:7px 0}.v810-review label{display:block;margin:7px 0}
+.v810-reviewed{display:block;color:var(--accent)}
+@media(max-width:550px){.v810-summary{grid-template-columns:repeat(3,minmax(0,1fr))}}
