@@ -237,3 +237,9 @@ body[data-theme=dark] .v81-account-status[data-group=ready]{color:#8edcb0}body[d
 .v810-review summary{font-weight:650;cursor:pointer;padding:7px 0}.v810-review label{display:block;margin:7px 0}
 .v810-reviewed{display:block;color:var(--accent)}
 @media(max-width:550px){.v810-summary{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* V8.11 — filtres et exports du journal privé */
+.v811-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-items:end;margin:12px 0}
+.v811-filters label{min-width:0;margin:0}.v811-filters input,.v811-filters select{display:block;width:100%;margin-top:5px}
+@media(max-width:850px){.v811-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.v811-filters{grid-template-columns:1fr}}
