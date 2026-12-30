@@ -209,3 +209,20 @@ body[data-theme=dark] .v81-account-status[data-group=ready]{color:#8edcb0}body[d
 .v88-revision{padding:.55rem .75rem;margin:.4rem 0;border-left:3px solid var(--accent,#2d7566)}
 .v88-revision p{margin:.3rem 0;overflow-wrap:anywhere}
 .v88-cancel{border:1px solid #b65c51;color:inherit}
+
+/* V8.9 — private owner workbench */
+.v89-admin{display:grid;gap:12px;margin:0 0 20px}
+.v89-welcome{border-radius:20px;padding:24px;background:linear-gradient(118deg,#38261b,#9e4b21);color:#fff7ed;box-shadow:0 10px 24px #45230b22}
+#content .v89-welcome h2{color:#fff;margin:6px 0;font-size:clamp(1.7rem,4vw,2.4rem);line-height:1.15}
+.v89-welcome p{margin:0;color:#ffe8d5}.v89-date{font-size:.92rem;text-transform:capitalize;color:#ffddbb}
+.v89-quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:8px}
+#content .v89-quick button{margin:0;min-height:84px;display:grid;gap:6px;align-content:center;text-align:left;background:var(--panel);padding:14px;border:1px solid var(--soft);border-top:3px solid var(--accent)}
+#content .v89-quick button strong{font-size:1.05rem}#content .v89-quick button span{font-size:.84rem;font-weight:400}
+#content .v89-quick button.v89-main-action{background:var(--accent);color:var(--panel);border-color:var(--accent)}
+#content .v89-quick button:hover{background:var(--soft);color:var(--deep)}
+.v89-workspace{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.v89-workspace .card{margin:0;min-width:0}.v89-workspace h3{margin:0 0 10px}
+#content .v89-session-link{display:grid;gap:5px;text-align:left;width:100%;margin:5px 0;padding:10px 12px;background:var(--panel);border:1px solid var(--soft);border-left:4px solid var(--accent)}
+#content .v89-session-link:hover{background:var(--soft);color:var(--deep)}
+.v89-session-link span{font-weight:400;font-size:.86rem}.v89-count{display:block;color:var(--accent);font-size:1.15rem}
+@media(max-width:680px){.v89-workspace{grid-template-columns:1fr}.v89-welcome{padding:18px}.v89-quick{grid-template-columns:repeat(2,minmax(0,1fr))}}

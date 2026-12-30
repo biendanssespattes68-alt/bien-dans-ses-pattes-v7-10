@@ -10,7 +10,7 @@ function v85State(data,p){
  if(r.activity==='mantrailing'){
   if(!v84ActiveDog(p,c,dog))return 'dog';
   if(!v84Uncharged(p))return 'billing';
-  const date=v84Day(r.start_at)>v84Day()?v84Day(r.start_at):v84Day();
+  const date=v84Day(r.start_at);
   const valid=data.passes.some(x=>x.space_id===r.space_id&&v84ValidPass(x,c,date))||data.gifts.some(x=>x.space_id===r.space_id&&v84ValidGift(x,r,p));
   return valid?'ready':'billing';
  }
