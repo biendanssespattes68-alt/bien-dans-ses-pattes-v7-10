@@ -106,7 +106,7 @@ async function v82AmiExams(c,s,g){
   const checks=el('div',null,panel);checks.className='v82-exam-checks';
   const membershipPanel=el('div',null,panel);
   function paintChecks(){
-   ref.replaceChildren();const p=v82AmiLevels[level.value];if(p){el('strong',level.value+' · '+p.distance+' m',ref);el('p',[p.age,p.environment,p.blind].join(' · '),ref);el('small','Repères de préparation : formation instructeur certifiant AMI V2.0. Utiliser le règlement et la grille officiels du niveau.',ref);}
+   ref.replaceChildren();const p=v82AmiLevels[level.value];if(p){el('strong',level.value+' · '+p.distance+' m',ref);el('p',[p.age,p.environment,p.blind].join(' · '),ref);el('small','Repères de préparation : formation instructeur certifiant AMI V2.0. Utiliser le règlement et la grille officiels du niveau.',ref);if(typeof v813RuleActions==='function')v813RuleActions(ref,s,level.value,live,true);}
    checks.replaceChildren();const client=clientMap.get(cl.value),member=memberMap.get(client?.person_id),date=get.inputs.exam_date.value;
    el('p','Habilitation configurée : '+(v82AmiAuthValid(auths,level.value,date)?'valide pour la date':'à vérifier'),checks);
    el('p','Inscription AMI : '+(memberships===null?'contrôle serveur à la validation':v82AmiMemberValid(member,date)?'vérifiée pour la date':'non vérifiée pour la date'),checks);
@@ -134,6 +134,7 @@ async function v82AmiExams(c,s,g){
   button(panel,'Fermer',()=>box.replaceChildren());panel.scrollIntoView({behavior:'smooth',block:'start'});
  }
  const actions=el('div',null,c);actions.className='v82-exam-actions';button(actions,'Nouvel examen AMI',()=>edit());
+ if(typeof v812CanUse==='function'&&v812CanUse(s))button(actions,'Règlements officiels AMI',()=>{if(live())return v812Open(s);});
  if(v81CanManage(s)){
   const membership=el('details',null,c);membership.className='card';el('summary','Vérifier les inscriptions AMI',membership);
   const who=searchSelect(membership,'Élève',[['','Choisir'],...clients.filter(x=>x.active&&x.person_id).map(x=>[x.id,person(x)])]);const target=el('div',null,membership);
