@@ -36,6 +36,7 @@ async function v89Dashboard(parent,s,g){
  quick('Règlements','Saisies et corrections',()=>{current=v87FinanceModule;return render()});
  quick('Fiches élèves','Chiens, forfaits et certificats',()=>{current=modules[1];return render()});
  quick('Agenda','Réservations et horaires',()=>{current=modules[3];return render()});
+ quick('Référentiels AMI','Documents officiels et formation',()=>v812Open(s));
  const cards=el('div',null,panel);cards.className='v89-workspace';
  const upcoming=el('section',null,cards);upcoming.className='card';el('h3','Aujourd’hui',upcoming);const todayBox=el('div',null,upcoming);el('p','Chargement…',todayBox);
  const todo=el('section',null,cards);todo.className='card';el('h3','Présences à vérifier',todo);const todoBox=el('div',null,todo);el('p','Chargement…',todoBox);

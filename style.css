@@ -243,3 +243,22 @@ body[data-theme=dark] .v81-account-status[data-group=ready]{color:#8edcb0}body[d
 .v811-filters label{min-width:0;margin:0}.v811-filters input,.v811-filters select{display:block;width:100%;margin-top:5px}
 @media(max-width:850px){.v811-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.v811-filters{grid-template-columns:1fr}}
+
+/* V8.12 — private professional references */
+.v812-intro{padding:1rem 1.15rem;border-radius:16px;background:var(--card,#f3f5ef);border:1px solid var(--border,#b1b8a7);margin:0 0 1rem}
+.v812-intro p{margin:.4rem 0 0;line-height:1.55}
+.v812-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:1rem;margin:1rem 0}
+.v812-card{padding:1rem;min-width:0;margin:0}
+.v812-head{display:flex;align-items:center;justify-content:space-between;gap:.45rem;flex-wrap:wrap}
+.v812-category{font-size:.77rem;letter-spacing:.025em;font-weight:650;opacity:.8}
+.v812-card h3{margin:.85rem 0 .4rem;line-height:1.35}
+.v812-filename{font-weight:600;overflow-wrap:anywhere}
+.v812-actions{display:flex;flex-wrap:wrap;gap:.45rem;margin:.75rem 0}
+.v812-actions button{margin:0;min-height:44px}
+.v812-actions a{align-self:center;display:inline-block;padding:.65rem .3rem;font-weight:600;color:inherit;text-decoration:underline}
+.v812-card details{margin:.8rem 0 0;border-top:1px solid var(--border,#b1b8a7);padding-top:.75rem}
+.v812-card summary{cursor:pointer;font-weight:600}
+.v812-card input[type=file]{max-width:100%;margin:.5rem 0}
+.v812-card p[role=status]:empty{display:none}
+.v812-card p[role=status]{font-size:.85rem;line-height:1.45}
+.v812-primary{font-weight:700}
