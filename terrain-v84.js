@@ -31,7 +31,8 @@ async function v84LoadDetail(s,id){
  const scope='space_id=eq.'+v743Id(s.id),sid=v743Id(id);
  const [rs,ps]=await Promise.all([v743Paged('sessions',scope+'&id=eq.'+sid+'&select='+v84SessionFields),v743Paged('session_participants',scope+'&session_id=eq.'+sid+'&select='+v84ParticipantFields)]);
  const r=rs.find(x=>x.id===id&&x.space_id===s.id);if(!r)throw Error('Séance introuvable.');
- const participants=ps.filter(x=>x.space_id===s.id&&x.session_id===id);
+ let participants=ps.filter(x=>x.space_id===s.id&&x.session_id===id);
+ if(typeof v810AttachReviews==='function')participants=await v810AttachReviews(s,participants);
  const ids=participants.map(x=>x.client_id);
  const clients=(await v743Batch('clients','id',ids,'id,space_id,firstname,lastname,active,archived_at',scope)).filter(x=>x.space_id===s.id);
  const allowed=clients.map(x=>x.id);
@@ -85,7 +86,8 @@ async function v84Terrain(c,s,g){
   const scope='space_id=eq.'+v743Id(s.id),lo=v84Shift(from,-1)+'T00:00:00Z',hi=v84Shift(to,2)+'T00:00:00Z';
   let sessions=(await v743Paged('sessions',scope+'&start_at=gte.'+lo+'&start_at=lt.'+hi+'&select='+v84SessionFields,'start_at.asc,id.asc')).filter(r=>r.space_id===s.id&&v84Day(r.start_at)>=from&&v84Day(r.start_at)<=to);
   if(!live()||mine!==seq)return;
-  const ps=(await v743Batch('session_participants','session_id',sessions.map(x=>x.id),'id,space_id,session_id,status,dog_id,session_deducted,gift_voucher_id,package_id',scope)).filter(x=>x.space_id===s.id);
+  let ps=(await v743Batch('session_participants','session_id',sessions.map(x=>x.id),'id,space_id,session_id,client_id,status,dog_id,session_deducted,gift_voucher_id,package_id',scope)).filter(x=>x.space_id===s.id);
+  if(typeof v810AttachReviews==='function')ps=await v810AttachReviews(s,ps);
   if(!live()||mine!==seq)return;
   picker.replaceChildren();
   if(state.past){
@@ -120,8 +122,9 @@ async function v84Terrain(c,s,g){
   else if(!v84Started(r))el('p','Préparation possible. Les présences et décomptes sont disponibles à partir du début de la séance.',head);
   button(head,'Actualiser la séance',()=>load());button(head,'Agenda complet',()=>{current='Agenda';return render()});
   const preparation=typeof v85Prepare==='function'?v85Prepare(head,data,active):null;
+  if(typeof v810Summary==='function')v810Summary(head,data);
   const staffFilter=preparation?v85Filter(detail,preparation,active):null;
-  const fresh=async p=>{if(!active())throw Error('Séance changée.');const newest=await v84LoadDetail(s,id);if(!active())throw Error('Séance changée.');const x=v84Context(newest,p.id);if(!v84Same(x.p,p)||x.r.status!==r.status||x.r.start_at!==r.start_at||x.r.activity!==r.activity)throw Error('Données modifiées ailleurs. Actualise la séance.');return {newest,...x};};
+  const fresh=async p=>{if(!active())throw Error('Séance changée.');const newest=await v84LoadDetail(s,id);if(!active())throw Error('Séance changée.');const x=v84Context(newest,p.id);if(!v84Same(x.p,p)||(x.p.review?.revision??null)!==(p.review?.revision??null)||x.r.status!==r.status||x.r.start_at!==r.start_at||x.r.activity!==r.activity)throw Error('Données modifiées ailleurs. Actualise la séance.');return {newest,...x};};
   async function mutate(p,action,success){
    if(!active())return;
    try{await action(await fresh(p));}
@@ -157,8 +160,9 @@ async function v84Terrain(c,s,g){
    if(passes.length){const bal=el('div',null,card);bal.className='v84-balances';
     for(const q of passes){const valid=v84ValidPass(q,client,v84Day(r.start_at));const box=el('div',null,bal);box.dataset.low=String(q.remaining_sessions<=2);el('strong',q.remaining_sessions+' / '+q.total_sessions,box);el('span',v84PassNames[q.service_id]+(valid?(q.remaining_sessions<=2?' · solde faible':''):' · non utilisable'),box);el('small','Expiration : '+(q.expiry_date||'non renseignée'),box);}}
    else el('p','Aucun forfait mantrailing actif.',card);
+   if(typeof v810Panel==='function')v810Panel(card,s,r,p,client,dog,name,active,mutate,load);
    if(p.status==='present'){
-    el('p',p.gift_voucher_id?'Cadeau utilisé':p.session_deducted?'Forfait décompté':'Présence enregistrée sans décompte',card);
+    el('p',p.gift_voucher_id?'Cadeau utilisé':p.session_deducted?'Forfait décompté':p.review?.disposition?'Présence traitée hors forfait':'Présence enregistrée sans décompte',card);
     if(v84Started(r)&&r.activity==='mantrailing'&&v84ActiveDog(p,client,dog))button(card,'Corriger la présence / le décompte',async()=>{
      if(!confirm('Corriger la présence de '+name+' ? Le système restaurera le forfait ou le cadeau si nécessaire. Les pistes déjà saisies restent conservées.'))return;
      await mutate(p,async({r:rr,p:pp,c:cc,dog:dd})=>{if(!v84Started(rr)||rr.activity!=='mantrailing'||pp.status!=='present'||!v84ActiveDog(pp,cc,dd))throw Error('Correction non autorisée.');if(await api('rpc/validate_bdsp_attendance','POST',{p_participant_id:pp.id,p_mode:'restore',p_reference_id:null})!==true)throw Error('Correction non confirmée.');},'Présence corrigée.');});
@@ -196,7 +200,7 @@ async function v84Terrain(c,s,g){
       },'Présence et décompte enregistrés.');};
      for(const q of passes.filter(q=>v84ValidPass(q,client,v84Day(r.start_at))))button(card,'Présent · '+v84PassNames[q.service_id]+' ('+q.remaining_sessions+' → '+(q.remaining_sessions-1)+')',()=>act('package',q.id,'valider la présence et décompter une séance du '+v84PassNames[q.service_id])).className='v84-positive';
      for(const v of eligible)button(card,'Présent · cadeau : '+v.title,()=>act('gift',v.id,'valider la présence et utiliser le cadeau '+v.title)).className='v84-positive';
-     if(!passes.some(q=>v84ValidPass(q,client,v84Day(r.start_at)))&&!eligible.length)el('p','Aucun forfait ou cadeau éligible. Aucun décompte possible.',card);
+     if(!passes.some(q=>v84ValidPass(q,client,v84Day(r.start_at)))&&!eligible.length)el('p','Aucun forfait ou cadeau éligible. Utilise le classement hors forfait si la présence est confirmée.',card);
     }else if(r.activity!=='mantrailing'&&v84Uncharged(p)&&!p.package_id&&v84ActiveClient(client)){
      button(card,'Présent · sans forfait',async()=>{if(!confirm('Valider la présence de '+name+' sans décompte ?'))return;await mutate(p,async({r:rr,p:pp,c:cc})=>{if(!v84Started(rr)||rr.activity==='mantrailing'||!v84Pending(pp)||!v84Uncharged(pp)||pp.package_id||!v84ActiveClient(cc))throw Error('Validation non autorisée.');await v84Patch(s,pp,{status:'present'});},'Présence enregistrée.');});
     }else el('p','Vérifie le binôme ou l’association du forfait dans Agenda.',card);

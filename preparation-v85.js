@@ -3,7 +3,7 @@
 function v85State(data,p){
  const {r,c,dog}=v84Context(data,p.id);
  if(r.status!=='planned')return 'closed';
- if(p.status==='present')return 'present';
+ if(p.status==='present')return typeof v810ActiveReview==='function'&&r.activity==='mantrailing'&&v84Started(r)&&v84Uncharged(p)&&!v810ActiveReview(p)?'unclassified':'present';
  if(p.status==='absent')return 'absent';
  if(p.status==='cancelled')return 'cancelled';
  if(!v84Pending(p)||!v84ActiveClient(c))return 'client';
@@ -16,8 +16,8 @@ function v85State(data,p){
  }
  return v84Uncharged(p)&&!p.package_id?'ready':'billing';
 }
-const v85Labels={closed:'Séance inactive',present:'Présence validée',absent:'Absent',cancelled:'Annulé',client:'Dossier à vérifier',dog:'Chien à associer / vérifier',billing:'Forfait ou cadeau à vérifier',ready:'Prêt à valider'};
-const v85NeedsCheck=x=>['client','dog','billing'].includes(x);
+const v85Labels={closed:'Séance inactive',present:'Présence validée',absent:'Absent',cancelled:'Annulé',client:'Dossier à vérifier',dog:'Chien à associer / vérifier',billing:'Forfait ou cadeau à vérifier',unclassified:'Présence sans forfait à classer',ready:'Prêt à valider'};
+const v85NeedsCheck=x=>['client','dog','billing','unclassified'].includes(x);
 function v85Summary(data){
  const rows=data.participants.map(p=>({p,state:v85State(data,p),...v84Context(data,p.id)}));
  const pending=rows.filter(x=>v84Pending(x.p)), booked=rows.filter(x=>v84Booked(x.p));
@@ -78,7 +78,7 @@ function v85ParticipantTools(card,s,data,p,active){
 const v85DateLabel=x=>new Date(x).toLocaleDateString('fr-FR',{timeZone:'Europe/Paris'});
 function v85PrintRows(data){
  return v85Summary(data).rows.filter(x=>x.p.status!=='cancelled').sort((a,b)=>a.name.localeCompare(b.name,'fr')).map(x=>({
-  name:x.name,dog:x.dog?.name||'À associer',status:v743Label(x.p.status),check:v85Labels[x.state],
+  name:x.name,dog:x.dog?.name||'À associer',status:v743Label(x.p.status),check:x.p.status==='present'?(x.p.session_deducted?'Forfait décompté':x.p.gift_voucher_id?'Bon cadeau utilisé':typeof v810ActiveReview==='function'&&v810ActiveReview(x.p)?v810Labels[x.p.review.disposition]:v85Labels[x.state]):v85Labels[x.state],
   pistes:data.tracks.filter(t=>t.participant_id===x.p.id&&x.p.status==='present').length
  }));
 }
@@ -93,7 +93,7 @@ function v85Print(data){
  add('p',[v85DateLabel(data.r.start_at),v84Time(data.r.start_at)+' – '+v84Time(data.r.end_at),data.r.location].filter(Boolean).join(' · '));
  const m=v85Summary(data);add('p',m.booked+'/'+data.r.capacity+' inscrits · '+m.present+' présences validées · '+m.absent+' absent(s) · '+m.tracks+' piste(s) saisie(s)');
  add('p','État au '+v742Timestamp(new Date().toISOString())+' — '+v743Label(data.r.status));
- const rows=v85PrintRows(data);if(rows.length){const table=add('table');const hr=add('tr',null,add('thead',null,table));for(const l of ['Conducteur','Chien','Statut','Préparation','Pistes'])add('th',l,hr);const body=add('tbody',null,table);
+ const rows=v85PrintRows(data);if(rows.length){const table=add('table');const hr=add('tr',null,add('thead',null,table));for(const l of ['Conducteur','Chien','Statut','Traitement / préparation','Pistes'])add('th',l,hr);const body=add('tbody',null,table);
  for(const row of rows){const tr=add('tr',null,body);for(const v of [row.name,row.dog,row.status,row.check,row.pistes])add('td',v,tr);}
  }else add('p','Aucun participant non annulé.');
  add('h2','Observations terrain');for(let i=0;i<5;i++)add('p','________________________________________________________________________________');
