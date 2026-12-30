@@ -35,10 +35,8 @@ async function v89Dashboard(parent,s,g){
  quick('Séances à régulariser','Reprendre un entraînement passé',()=>v89OpenReview(s));
  quick('Règlements','Saisies et corrections',()=>{current=v87FinanceModule;return render()});
  quick('Fiches élèves','Chiens, forfaits et certificats',()=>{current=modules[1];return render()});
- quick('Agenda','Réservations et horaires',()=>{current=modules[3];return render()});
- quick('Référentiels AMI','Documents officiels et formation',()=>v812Open(s));
- quick('Mes formations','Supports de formation BDSP',()=>v815Open(s));
- quick('Mes pistes personnelles','Thalia, Charlotte et mes entraînements',()=>v815TrailOpen(s));
+ quick('Réception GPX','Importer et affecter les pistes',()=>{current='Réception GPX';return render()});
+ if(v81CanManage(s))quick('Inscriptions à traiter','Valider les nouveaux dossiers et les accès',()=>{current='Inscriptions en attente';return render()});
  const cards=el('div',null,panel);cards.className='v89-workspace';
  const upcoming=el('section',null,cards);upcoming.className='card';el('h3','Aujourd’hui',upcoming);const todayBox=el('div',null,upcoming);el('p','Chargement…',todayBox);
  const todo=el('section',null,cards);todo.className='card';el('h3','Présences à vérifier',todo);const todoBox=el('div',null,todo);el('p','Chargement…',todoBox);
@@ -66,3 +64,4 @@ async function v89Dashboard(parent,s,g){
   button(todoBox,'Toutes les séances à régulariser',()=>v89OpenReview(s));
  }catch(e){if(live()){todayBox.replaceChildren();todoBox.replaceChildren();el('p','Agenda interne indisponible : '+e.message,todayBox);button(todoBox,'Ouvrir les séances à régulariser',()=>v89OpenReview(s));}}
 }
+

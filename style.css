@@ -339,3 +339,26 @@ body[data-theme=dark] .v81-account-status[data-group=ready]{color:#8edcb0}body[d
 
 
 #content label:has(input[type=checkbox]) input[type=checkbox]{display:inline-block;width:20px;min-height:20px;height:20px;margin:0 8px;vertical-align:middle}
+
+/* V8.22: grouped, always visible navigation and compact registration review. */
+#nav .v822-nav-group{padding:0 0 9px;margin:0 0 9px;border-bottom:1px solid var(--soft,#dae4e7)}
+#nav .v822-nav-group:last-child{border-bottom:0;margin-bottom:0}
+.v822-nav-heading{color:inherit;opacity:.72;font-size:.73rem;font-weight:700;letter-spacing:.035em;padding:8px 10px 5px}
+#nav .v822-nav-group button{display:block;width:100%;margin:2px 0;white-space:normal;text-align:left}
+.v822-inscription-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.v822-inscription-top h3{margin:0}
+.v822-form-link summary{cursor:pointer;font-weight:650}
+.v822-form-link[open] summary{margin-bottom:14px}
+.v822-registration h3{margin:0 0 8px}
+.v822-registration-review{border-top:1px solid var(--soft,#dae4e7);margin-top:12px;padding-top:12px;min-width:0}
+.v822-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:4px 12px}
+.v822-fields p{font-size:.92rem;margin:3px 0;overflow-wrap:anywhere;white-space:pre-wrap}
+.v822-ok,.v822-warning{padding:9px 12px;border-radius:8px;background:var(--soft,#dae4e7);font-weight:600}
+.v822-warning{border:1px solid #bc6548}
+#content .v822-match,#content .v822-invite{display:flex;align-items:flex-start;gap:9px;padding:12px 10px;border:1px solid var(--soft,#dae4e7);border-radius:8px;cursor:pointer}
+#content .v822-match input[type=radio],#content .v822-invite input[type=checkbox]{flex:0 0 20px;width:20px;min-height:20px;height:20px;margin:2px 0}
+.v822-match span,.v822-invite span{overflow-wrap:anywhere;min-width:0}
+.v822-match strong,.v822-match span span{display:block}
+.v822-match:has(input:checked){outline:2px solid var(--accent,#245d46)}
+.v822-match:has(input:disabled){opacity:.65;cursor:default}
+@media(max-width:700px){body.mobile-menu-open #nav{display:block}#nav .v822-nav-group button{min-height:44px}.v822-registration-review{padding-top:10px}}
