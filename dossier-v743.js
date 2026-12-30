@@ -71,10 +71,11 @@ function v743RenderMedia(parent,rows,dogs){v743List(parent,v743SortDate(rows,'ca
 async function v743OpenDossier(s,clientId,origin='directory'){
  const terrain=origin==='terrain'&&typeof v84FieldModule!=='undefined'&&current===v84FieldModule&&v84CanUse(s);
  const certificates=origin==='certificates'&&typeof v86CertModule!=='undefined'&&current===v86CertModule&&v86CanUse(s);
- const user=session?.user?.id;if(!user||s.role!=='admin'||$('space').value!==s.slug||(!terrain&&!certificates&&(origin!=='directory'||current!==modules[1]))||!spaces.some(x=>x.id===s.id&&x.slug===s.slug&&x.role==='admin')){notice('Accès à la fiche non autorisé.');return;}
+ const organigramme=origin==='organigramme'&&current==='Organigramme'&&s.slug==='bdsp'&&typeof v817OrgCanUse==='function'&&v817OrgCanUse(s);
+ const user=session?.user?.id;if(!user||s.role!=='admin'||$('space').value!==s.slug||(!terrain&&!certificates&&!organigramme&&(origin!=='directory'||current!==modules[1]))||!spaces.some(x=>x.id===s.id&&x.slug===s.slug&&x.role==='admin')){notice('Accès à la fiche non autorisé.');return;}
  if(typeof v8ReleasePhotos==='function')v8ReleasePhotos();
  const g=++generation,c=$('content'),ctx={s,g,user,failed:0,live:()=>v743Live(s,g,user),reopen:()=>v743OpenDossier(s,clientId,origin)};c.replaceChildren();
- const head=el('div',null,c);head.className='v743-dossier-header';const controls=el('div',null,head);controls.className='v743-controls';button(controls,terrain?'← Retour à la séance':certificates?'← Retour aux certificats':'← Retour à la liste',render);button(controls,'Actualiser la fiche',ctx.reopen);
+ const head=el('div',null,c);head.className='v743-dossier-header';const controls=el('div',null,head);controls.className='v743-controls';button(controls,terrain?'← Retour à la séance':certificates?'← Retour aux certificats':organigramme?'← Retour à l’organigramme':'← Retour à la liste',render);button(controls,'Actualiser la fiche',ctx.reopen);
  const title=el('h2','Fiche '+terminology(s).singular.toLowerCase(),head);el('p',s.name,head).className='v742-caption';notice('Chargement de la fiche…');
  try{
   const rows=await api(`clients?space_id=eq.${v743Id(s.id)}&id=eq.${v743Id(clientId)}&select=id,space_id,person_id,user_id,firstname,lastname,email,phone,address,postal_code,city,birth_date,private_notes,active,created_at,archived_at,archive_reason,image_rights_consent,image_rights_consent_at,image_rights_revoked_at`);
