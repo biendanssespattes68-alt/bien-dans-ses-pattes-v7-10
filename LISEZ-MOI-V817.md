@@ -5,3 +5,5 @@
 - L’accès requiert le propriétaire et un rôle administrateur actif dans les deux structures. Les rôles affichés ne donnent aucun droit de connexion. TCEC conserve l’ancien fonctionnement.
 - Impression/PDF depuis l’organigramme privé. Aucun changement de consentement de diffusion, des autres photos de profil, des forfaits ou des examens.
 - Le stockage de l'organigramme V8.16 est conservé sans suppression. Le nouveau module utilise les tables V8.17 ; migration additive, sans effacement de données.
+
+- Le refus explicite d’un portrait est conservé sur le profil partagé : initiale à la place du portrait, ajout bloqué côté application et base de données. Le retrait du refus exige la confirmation d’un changement d’accord.

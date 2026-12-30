@@ -1,13 +1,13 @@
 'use strict';
 // An owner-only shared identity directory, not an access-rights manager.
-const v817ProfileFields='id,person_id,source_client_id,first_name,last_name';
+const v817ProfileFields='id,person_id,source_client_id,first_name,last_name,portrait_opt_out';
 const v817AffiliationFields='id,profile_id,space_id,section,roles,qualifications,display_order,active';
 const v817SectionLabels={
  bdsp:{lead:'Direction',technical:'Équipe technique et traceurs',student:'Élèves',member:'Membres',committee:'Comité'},
  ucrpd:{lead:'Présidence et direction technique',committee:'Comité',technical:'Équipe technique et traceurs',member:'Adhérents',student:'Élèves'}
 };
 const v817OrgCanUse=s=>['bdsp','ucrpd'].includes(s?.slug)&&v81CanManage(s);
-const v817ProfileOk=p=>p&&v743ValidId(p.id)&&(p.person_id==null||v743ValidId(p.person_id))&&(p.source_client_id==null||v743ValidId(p.source_client_id))&&typeof p.first_name==='string'&&p.first_name.trim().length>0&&(p.last_name==null||typeof p.last_name==='string');
+const v817ProfileOk=p=>p&&v743ValidId(p.id)&&(p.person_id==null||v743ValidId(p.person_id))&&(p.source_client_id==null||v743ValidId(p.source_client_id))&&typeof p.first_name==='string'&&p.first_name.trim().length>0&&(p.last_name==null||typeof p.last_name==='string')&&typeof p.portrait_opt_out==='boolean';
 const v817TextList=a=>Array.isArray(a)&&a.length<=8&&a.every(x=>typeof x==='string'&&x.trim().length>0&&x.length<=180);
 const v817AffiliationOk=(s,a)=>a&&a.space_id===s.id&&v743ValidId(a.id)&&v743ValidId(a.profile_id)&&Object.hasOwn(v817SectionLabels[s.slug],a.section)&&v817TextList(a.roles)&&a.roles.length>0&&v817TextList(a.qualifications)&&Number.isInteger(a.display_order)&&typeof a.active==='boolean';
 const v817PhotoOk=p=>p&&v743ValidId(p.id)&&typeof p.photo_base64==='string'&&p.photo_base64.length>=24&&p.photo_base64.length<=700000&&p.photo_base64.length%4===0&&/^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(p.photo_base64);
@@ -48,7 +48,7 @@ async function v817Organization(c,s,g){
   const p=profile(a.profile_id);if(!p)return;
   const card=el('article',null,host);card.className='v817-person'+(a.section==='lead'?' v817-lead':'');
   const avatar=el('div',p.first_name.charAt(0).toUpperCase(),card);avatar.className='v817-avatar';
-  const picture=portraits.get(p.id);
+  const picture=p.portrait_opt_out?null:portraits.get(p.id);
   if(picture){avatar.replaceChildren();const img=el('img',null,avatar);img.src='data:image/jpeg;base64,'+picture;img.alt='Portrait de '+p.first_name;img.decoding='async';}
   el('h3',p.first_name,card);
   for(const role of a.roles)el('p',role,card).className='v817-role';
@@ -62,6 +62,7 @@ async function v817Organization(c,s,g){
   el('h3',v817Name(p),panel);for(const r of a.roles)el('p',r,panel);
   for(const q of a.qualifications)el('p',q,panel);
   if(!p.last_name)el('p','Nom de famille non renseigné.',panel);
+  if(p.portrait_opt_out)el('p','Photo non souhaitée.',panel);
   if(s.slug==='bdsp'&&p.source_client_id)button(panel,'Ouvrir le dossier élève',()=>v743OpenDossier(s,p.source_client_id,'organigramme'));
   button(panel,'Modifier',()=>edit(a));button(panel,'Fermer',()=>editor.replaceChildren());
   panel.scrollIntoView({block:'nearest'});
@@ -88,17 +89,23 @@ async function v817Organization(c,s,g){
    chosen=available.find(x=>'profile:'+x.id===relation.value)||null;
    source=sources.find(x=>'client:'+x.id===relation.value)||null;
    first.value=chosen?.first_name||source?.firstname||'';last.value=chosen?.last_name||source?.lastname||'';
+   optOut.checked=!!chosen?.portrait_opt_out;photo.value='';syncPhoto();
   };
   const section=select(form,'Groupe',Object.entries(labels));section.value=a?.section||(s.slug==='bdsp'?'student':'member');
   const roles=el('textarea',null,el('label','Fonctions (une par ligne)',form));roles.rows=3;roles.value=(a?.roles||[]).join('\n');
   const qualifications=el('textarea',null,el('label','Qualifications (une par ligne)',form));qualifications.rows=3;qualifications.value=(a?.qualifications||[]).join('\n');
   const order=field(form,'Ordre d’affichage',a?.display_order??0,'number');order.min=0;order.max=10000;
   const active=el('input',null,el('label','Visible dans cet organigramme',form));active.type='checkbox';active.checked=a?.active!==false;
+  const optOut=el('input',null,el('label','Cette personne ne souhaite pas de photo',form));optOut.type='checkbox';optOut.checked=!!chosen?.portrait_opt_out;
   const photo=el('input',null,el('label','Remplacer le portrait privé (facultatif, recadrage carré)',form));photo.type='file';photo.accept='image/jpeg,image/png,image/webp';
+  function syncPhoto(){photo.disabled=optOut.checked;if(optOut.checked)photo.value='';}optOut.onchange=syncPhoto;syncPhoto();
   el('p','Le prénom et le portrait sont communs aux deux structures ; les fonctions sont propres à chacune. Aucun droit de connexion n’est modifié.',form).className='v817-note';
   button(form,'Enregistrer',async()=>{
    assertLive();const d=v817Validate({first_name:first.value,last_name:last.value,roles:roles.value,qualifications:qualifications.value,section:section.value,display_order:order.value,active:active.checked},s);
-   const photoData=photo.files?.[0]?await v817Portrait(photo.files[0]):null;assertLive();
+   if(chosen?.portrait_opt_out&&!optOut.checked&&!confirm('Cette personne a refusé la photo. Son accord a-t-il changé ?'))return;
+   if(chosen&&!chosen.portrait_opt_out&&optOut.checked&&portraits.has(chosen.id)&&!confirm('Retirer le portrait privé des deux organigrammes ?'))return;
+   if(!chosen||chosen.portrait_opt_out!==optOut.checked)d.profile.portrait_opt_out=optOut.checked;
+   const photoData=!optOut.checked&&photo.files?.[0]?await v817Portrait(photo.files[0]):null;assertLive();
    if(!chosen&&!source&&profiles.some(x=>v817Norm(x.first_name)===v817Norm(d.profile.first_name)&&(!d.profile.last_name||v817Norm(x.last_name)===v817Norm(d.profile.last_name))))throw Error('Une personne similaire existe déjà. Sélectionne sa fiche plutôt que de créer un doublon.');
    let saved=chosen;
    if(chosen){
@@ -135,7 +142,7 @@ async function v817Organization(c,s,g){
   ]);assertLive();
   if(profiles.some(p=>!v817ProfileOk(p))||affiliations.some(a=>!v817AffiliationOk(s,a)||!profile(a.profile_id)))throw Error('Organigramme incohérent.');
   if(!profiles.length&&!affiliations.length){status.textContent='Aucun profil disponible ou accès retiré.';return;}
-  const ids=affiliations.map(a=>a.profile_id);
+  const ids=affiliations.filter(a=>!profile(a.profile_id).portrait_opt_out).map(a=>a.profile_id);
   for(let i=0;i<ids.length;i+=12){
    const subset=ids.slice(i,i+12);const result=await api('organization_portraits_v817?id=in.('+subset.map(v743Id).join(',')+')&select=id,photo_base64');assertLive();
    if(!Array.isArray(result)||result.some(p=>!subset.includes(p.id)||!v817PhotoOk(p)))throw Error('Portraits incohérents.');
