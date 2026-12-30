@@ -20,7 +20,8 @@ function v742History(parent,s,packageId,admin=false){
   for(const row of rows){const item=el('section',null,content);item.className='v742-movement';
    const delta=row.before_remaining==null||row.after_remaining==null?null:row.after_remaining-row.before_remaining;
    const labels={baseline:'Solde initial à l’activation du suivi',created:'Création du forfait',deduction:'Séance décomptée',restoration:'Séance restituée',balance:'Ajustement du solde',state:'Modification du forfait',legacy_session:'Séance antérieure au suivi horodaté'};
-   el('strong',(labels[row.action]||'Mouvement')+(delta==null||delta===0?'':` · ${delta>0?'+':''}${delta} séance(s)`),item);
+   const added=row.action==='balance'&&row.before_total!=null&&row.after_total>row.before_total&&delta===row.after_total-row.before_total;
+   el('strong',(added?'Crédit de séance':labels[row.action]||'Mouvement')+(delta==null||delta===0?'':` · ${delta>0?'+':''}${delta} séance(s)`),item);
    if(row.recorded_at)el('p','Enregistré le '+v742Timestamp(row.recorded_at)+' (heure de Paris)',item);else el('p','Heure du décompte non disponible.',item);
    if(row.session_title||row.session_start)el('p','Séance : '+[row.session_title,row.session_start?v742Timestamp(row.session_start):null].filter(Boolean).join(' · '),item);
    if(row.after_remaining!=null)el('p','Solde : '+(row.before_remaining==null?'':row.before_remaining+' → ')+row.after_remaining+' séance(s)',item);
@@ -44,7 +45,7 @@ function v742RenderPackages(c,s,rows){
  for(const row of sorted){const card=el('section',null,c);card.className='card package-card v742-package';
   const head=el('div',null,card);head.className='v742-header';el('h3',row.service_name||'Forfait',head);const status=v742PackageStatus(row);const badge=el('span',status,head);badge.className='v742-status';badge.dataset.state=status==='Valide'?'valid':'inactive';
   const total=Number(row.total_sessions),used=Number(row.used_sessions),remaining=Number(row.remaining_sessions),known=row.total_sessions!=null&&row.remaining_sessions!=null&&row.used_sessions!=null&&Number.isInteger(total)&&Number.isInteger(remaining)&&Number.isInteger(used)&&total>=0&&remaining>=0&&used>=0&&remaining+used===total;
-  if(known){const metrics=el('div',null,card);metrics.className='v742-metrics';for(const [label,value] of [['Achetées',total],['Utilisées',used],['Restantes',remaining]]){const metric=el('div',null,metrics);el('strong',String(value),metric);el('span',label,metric);}
+  if(known){const metrics=el('div',null,card);metrics.className='v742-metrics';for(const [label,value] of [['Total',total],['Utilisées',used],['Restantes',remaining]]){const metric=el('div',null,metrics);el('strong',String(value),metric);el('span',label,metric);}
    if(total>0){const bar=el('progress',null,card);bar.max=total;bar.value=remaining;bar.setAttribute('aria-label','Séances restantes');bar.className=remaining===0?'empty':remaining<=2?'low':'healthy';}
    if(status==='Valide'&&remaining<=2){el('p',remaining===1?'Dernière séance disponible.':'Il te reste '+remaining+' séances. Pense à anticiper le renouvellement.',card).className='package-warning';}
   }else el('p','Solde à vérifier auprès de l’administration.',card);
@@ -107,3 +108,4 @@ function v742AdminCertificate(parent,s,row,onUploaded){
  });
  button(box,'Ouvrir / vérifier le PDF',()=>v742Download(s,row,true));
 }
+

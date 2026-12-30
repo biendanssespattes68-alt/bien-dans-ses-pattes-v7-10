@@ -25,6 +25,8 @@ jobs:
           node --check navigation-v822.js
           node --check inscriptions-v822.js
           node tests/v822_core_test.cjs
+          node --check package-credit-v823.js
+          node tests/v823_core_test.cjs
       - run: npm install --no-save --ignore-scripts playwright@1.62.1
       - run: npx playwright install --with-deps chromium
       - run: node tests/v815_browser_test.cjs
@@ -32,3 +34,4 @@ jobs:
       - run: node tests/v822_browser_test.cjs
       - run: node tests/v742_browser_test.cjs
       - run: node tests/v743_dossier_browser_test.cjs
+      - run: node tests/v823_browser_test.cjs
