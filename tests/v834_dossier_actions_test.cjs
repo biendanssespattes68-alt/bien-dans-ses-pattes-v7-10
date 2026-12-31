@@ -1,0 +1,27 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+const s={id:uuid(1),slug:'bdsp',role:'admin'},c={id:uuid(2),space_id:s.id,active:true},d={id:uuid(3),client_id:c.id,name:'Alpha',active:true},other={id:uuid(4),space_id:uuid(9),active:true};
+const serv={id:uuid(5),space_id:s.id,name:'Pass Initiation',active:true,category:'Forfait',session_count:5,price:'150.00'};
+let owner=true,live=true,client=c,dogs=[d],catalog=[serv],rows=[],written=[],failAfterWrite=false;
+const ctx={s,live:()=>live};
+const box={console,spaces:[s],v743ValidId:id=>/^[\da-f-]{36}$/.test(id||''),v743Id:id=>{if(!/^[\da-f-]{36}$/.test(id||''))throw Error('id');return id;},v87CanUse:x=>owner&&x.slug==='bdsp',v84CanUse:x=>owner&&x.slug==='bdsp',v84PassNames:{[serv.id]:'Pass Initiation'},v87Cents:x=>/^\d+(?:\.\d{1,2})?$/.test(String(x))?Math.round(Number(x)*100):null,v87DateValid:x=>/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x,v742Today:()=> '2026-12-31',v743LoadDogs:async()=>dogs,v743Paged:async(t)=>t==='services'?catalog:[],api:async(q,m='GET',p)=>{if(q.startsWith('clients?'))return [client];if(m==='POST'){written.push(p);rows.push({...p,remaining_sessions:p.total_sessions,expiry_date:'2027-12-31'});if(failAfterWrite)throw Error('lost');return [rows.at(-1)];}return rows.filter(r=>q.includes('id=eq.'+r.id));}};
+vm.createContext(box);vm.runInContext(fs.readFileSync('dossier-actions-v834.js','utf8'),box);
+const run=(code,vars={})=>{Object.assign(box,{s,c,d,other,ctx,serv,...vars});return vm.runInContext(code,box);};
+(async()=>{
+ assert.equal(run('v834CanEdit(ctx,c)'),true);assert.equal(run('v834CanEdit(ctx,other)'),false);
+ assert.throws(()=>run('v834DogDraft({name:"",birth_date:"2026-01-01"})'),/nom/);
+ assert.throws(()=>run('v834DogDraft({name:"Alpha",birth_date:"2027-01-01"})'),/naissance/);
+ assert.throws(()=>run('v834PassDraft(s,c,serv,"",d.id)'),/prix/);
+ assert.equal(run('v834PassDraft(s,c,serv,"150",d.id).used_sessions'),0);
+ assert.equal(run('v834PassDraft(s,c,serv,"150",d.id).paid'),false);
+ owner=false;await assert.rejects(run('v834CreatePass(ctx,c,serv,"150",d.id,"2026-12-31")'),/accès/);assert.equal(written.length,0);owner=true;
+ client=other;await assert.rejects(run('v834SaveDog(ctx,c,null,{name:"Bêta"},other.id)'),/inactif/);client=c;
+ await assert.rejects(run('v834SaveDog(ctx,c,null,{name:"Álpha"},other.id)'),/déjà/);
+ failAfterWrite=true;
+ const id=uuid(33);const saved=await run('v834CreatePass(ctx,c,serv,"150",id,"2026-12-31")',{id});assert.equal(saved.remaining_sessions,5);assert.equal(written.length,1);assert.equal(written[0].paid,false);assert.equal(written[0].used_sessions,0);
+ await run('v834CreatePass(ctx,c,serv,"150",id,"2026-12-31")',{id});assert.equal(written.length,1);
+ await assert.rejects(run('v834CreatePass(ctx,c,serv,"170",id,"2026-12-31")',{id}),/autres données/);
+ catalog=[{...serv,price:'151.00'}];await assert.rejects(run('v834CreatePass(ctx,c,serv,"150",id,"2026-12-31")',{id}),/modifiée/);assert.equal(written.length,1);catalog=[serv];
+ live=false;await assert.rejects(run('v834SaveDog(ctx,c,null,{name:"Gamma"},other.id)'),/accès/);assert.equal(written.length,1);
+ console.log('PASS : dossier actif et périmètre, données invalides, prix catalogue, droits financiers, nom du chien, création idempotente et reprise après réponse perdue.');
+})().catch(e=>{console.error(e);process.exitCode=1;});
