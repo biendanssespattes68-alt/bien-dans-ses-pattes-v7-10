@@ -23,6 +23,8 @@ jobs:
           node tests/v821_gpx_test.cjs
           node --check gpx-guided-v833.js
           node tests/v833_guided_test.cjs
+          node --check dossier-actions-v834.js
+          node tests/v834_dossier_actions_test.cjs
           node --check gpx-archive-v828.js
           node tests/v828_archive_test.cjs
           node tests/v815_core_test.cjs

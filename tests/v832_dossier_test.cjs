@@ -10,7 +10,7 @@ for(const f of ['progression-v82.js','afc-v814.js','ami-dossier-v832.js'])vm.run
 const run=x=>vm.runInContext(x,context);
 (async()=>{
  assert.equal(run('v832Fee("MT1")'),60);for(let n=2;n<=5;n++)assert.equal(run(`v832Fee("MT${n}")`),100);assert.throws(()=>run('v832Fee("MT OP")'),/MT1 à MT5/);
- assert.equal(run('v832ExamFee({id:rid,result:"passed",exam_fee:75},"MT1")'),75);assert.equal(run('v832ExamFee({id:rid,result:"planned",exam_fee:75},"MT1")'),60);
+ assert.equal(run('v832ExamFee({id:rid,result:"passed",exam_fee:75},"MT1")'),75);assert.equal(run('v832ExamFee({id:rid,result:"planned",exam_fee:75},"MT1")'),60);assert.equal(run('v832ExamFee({id:rid,result:"planned",level:"MT1",exam_fee:75},"MT1")'),75);assert.equal(run('v832FeeValue("62.50")'),62.5);assert.throws(()=>run('v832FeeValue("-1")'),/tarif/);
  const x=await run('v832Load(space,rid,active)');assert.equal(x.d.identification_number,'000000000000001');
  const pdf=run('v832Cover({r,c,d,member:m})');assert.ok(Buffer.from(pdf).toString().startsWith('%PDF-1.4'));
  context.pdf=pdf;context.grid=new TextEncoder().encode('%PDF-1.4\nFAUSSE GRILLE OFFICIELLE POUR TEST\n%%EOF');context.proof=new TextEncoder().encode('%PDF-1.4\nFAUX JUSTIFICATIF DE TEST\n%%EOF');
