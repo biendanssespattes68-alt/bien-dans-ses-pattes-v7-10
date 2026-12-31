@@ -37,12 +37,21 @@ const gpx=Buffer.from('<?xml version="1.0"?><gpx xmlns="http://www.topografix.co
  await page.goto(origin);await page.locator('input[type=email]').fill('fixture@example.invalid');await page.locator('input[type=password]').fill('fixture');await page.getByRole('button',{name:'Se connecter'}).click();
  const nav=page.locator('#nav'),content=page.locator('#content');
  await nav.getByRole('button',{name:'Mes formations',exact:true}).click();
- await content.getByText('Support fictif',{exact:true}).waitFor();assert.equal(await content.locator('.v815-course').count(),3);
+ await content.getByText('Support fictif',{exact:true}).waitFor();assert.equal(await content.locator('.v815-course').count(),4);
  assert.equal(await content.getByRole('link',{name:'Ouvrir la source Canva'}).count(),1);
- const traceur=content.locator('.v815-course').filter({has:page.getByRole('heading',{name:'Traceur mantrailing',exact:true})});
+ const ami=content.locator('.v815-course').filter({has:page.getByRole('heading',{name:'Formation instructeur certifiant — AMI',exact:true})});
+ assert.equal(await ami.getByRole('heading',{name:'Formation instructeur certifiant AMI',exact:true}).count(),1);
+ assert.equal(await content.getByRole('heading',{name:'Formation instructeur mantrailing ludique — BDSP',exact:true}).count(),1);
+ const traceur=content.locator('.v815-course').filter({has:page.getByRole('heading',{name:'Formation traceur mantrailing',exact:true})});
  await traceur.getByText('Ajouter un document',{exact:true}).click();await traceur.getByLabel('Titre du document').fill('Guide fictif');const pdf=Buffer.from('%PDF-1.4\n%%EOF');await traceur.locator('input[type=file]').setInputFiles({name:'guide-fictif.pdf',mimeType:'application/pdf',buffer:pdf});await traceur.getByRole('button',{name:'Enregistrer le document'}).click();
  await content.getByText('Guide fictif',{exact:true}).waitFor();await traceur.getByText('PDF disponible',{exact:true}).waitFor();
  const [download]=await Promise.all([page.waitForEvent('download'),traceur.getByRole('button',{name:'Télécharger',exact:true}).click()]);assert.equal(download.suggestedFilename(),'guide-fictif.pdf');assert.equal(db.versions[0].sha256,crypto.createHash('sha256').update(pdf).digest('hex'));
+ db.versions.push({id:id(18),space_id:space,doc_key:'formation',file_name:'AMI-fictif.pdf',size_bytes:pdf.length,sha256:crypto.createHash('sha256').update(pdf).digest('hex'),chunk_count:1,published:true,published_at:time,created_at:time});
+ await content.getByRole('button',{name:'Actualiser les documents'}).click();
+ await ami.getByText('AMI-fictif.pdf',{exact:true}).waitFor();
+ assert.equal(await ami.getByText('PDF disponible',{exact:true}).count(),1);
+ assert.equal(await traceur.getByText('AMI-fictif.pdf',{exact:true}).count(),0);
+
  // Simulate GPS file received by the Android/PWA share target.
  await page.evaluate(async xml=>{const cache=await caches.open('gpx-inbox-v1');await cache.put(new Request(location.origin+'/gpx-inbox/fixture'),new Response(xml,{headers:{'X-GPX-Name':'dog.gpx'}}));},gpx.toString());
  await nav.getByRole('button',{name:/Réception GPX/}).click();
@@ -66,6 +75,6 @@ const gpx=Buffer.from('<?xml version="1.0"?><gpx xmlns="http://www.topografix.co
  await page.locator('#space').selectOption('ucrpd');assert.equal(await nav.getByRole('button',{name:'Mes formations',exact:true}).count(),0);assert.equal(await nav.getByRole('button',{name:'Mes pistes personnelles',exact:true}).count(),0);
  await page.locator('#logout').click();ownerMode=false;await page.locator('#space').selectOption('bdsp');await page.locator('input[type=email]').fill('other@example.invalid');await page.locator('input[type=password]').fill('fixture');await page.getByRole('button',{name:'Se connecter'}).click();await nav.getByRole('button',{name:'Tableau de bord'}).waitFor();
  assert.equal(await nav.getByRole('button',{name:'Mes formations',exact:true}).count(),0);assert.equal(await nav.getByRole('button',{name:'Mes pistes personnelles',exact:true}).count(),0);assert.deepEqual(errors,[]);
- console.log('PASS : catalogue 3 parcours, PDF original importé/téléchargé, partage GPX sauvegardé, échec sans perte, doublon ignoré, deuxième navigateur, reconnexion, affectation à Charlotte, historique, bilan, restriction propriétaire et structure, aucune écriture de présence ou forfait.');
+ console.log('PASS : catalogue 4 parcours, PDF original importé/téléchargé, partage GPX sauvegardé, échec sans perte, doublon ignoré, deuxième navigateur, reconnexion, affectation à Charlotte, historique, bilan, restriction propriétaire et structure, aucune écriture de présence ou forfait.');
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}})().catch(e=>{console.error(e);process.exitCode=1;});
 

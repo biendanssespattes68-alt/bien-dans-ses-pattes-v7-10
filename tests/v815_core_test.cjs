@@ -10,8 +10,8 @@ for(const f of ['references-v812.js','training-v815.js','personal-trails-v815.js
 const run=x=>vm.runInContext(x,ctx);
 (async()=>{
  assert.equal(run('v815CanUse(space)'),true);assert.equal(run('v815CanUse(other)'),false);assert.equal(run('v815TrailCanUse({...space,owner:false})'),false);
- assert.equal(run('v815Courses.length'),3);assert.equal(run('v815Source("https://www.canva.com/d/fixture")'),'https://www.canva.com/d/fixture');
- assert.equal(run('v815Source("https://drive.google.com/file/d/test/view")'),'https://drive.google.com/file/d/test/view');assert.equal(run('v815Source("https://www.canva.com.evil.example/d/x")'),null);assert.equal(run('v815Source("javascript:alert(1)")'),null);
+ assert.equal(run('v815Courses.length'),4);assert.equal(run('v815Source("https://www.canva.com/d/fixture")'),'https://www.canva.com/d/fixture');
+ assert.equal(run('v815Source("https://drive.google.com/file/d/test/view")'),'https://drive.google.com/file/d/test/view');assert.equal(run('v815Source("https://www.canva.com.evil.example/d/x")'),null);assert.equal(run('v815Source("javascript:alert(1)")'),null);assert.equal(run('v815Source("https://www.bien-dans-ses-pattes.com/formation-%C3%A9ducateur-canin")'),'https://www.bien-dans-ses-pattes.com/formation-%C3%A9ducateur-canin');assert.equal(run('v815Source("https://www.bien-dans-ses-pattes.com/autre")'),null);assert.equal(run('v812ValidKey("course_certifiant_00000000000040008000000000000001")'),true);
  assert.equal(run('v815ValidDoc(doc,space)'),true);assert.equal(run('v815ValidDoc({...doc,course:"educateur"},space)'),false);assert.equal(run('v812ValidKey(doc.doc_key)'),true);assert.equal(run('v812ValidKey("course_traceur_fake")'),false);
  assert.equal((await run('v815Load(space)')).length,1);read=[{...doc,space_id:other.id}];await assert.rejects(run('v815Load(space)'),/incohérent/);read=[doc];
  const d=await run('v815Save(space,"traceur","Guide fictif",doc.source_url,null,live)');assert.equal(d.doc_key,doc.doc_key);assert.equal(calls.at(-1).payload.space_id,space.id);
