@@ -156,7 +156,7 @@ async function v87LastDog(s,r,p,choices){
  if(!v87CanUse(s)||r.space_id!==s.id||p.space_id!==s.id||p.session_id!==r.id)throw Error('Contexte non autorisé.');
  const scope='space_id=eq.'+v743Id(s.id),allowed=new Set(choices.map(d=>d.id));
  const history=(await v743Paged('session_participants',scope+'&client_id=eq.'+v743Id(p.client_id)+'&status=eq.present&select=id,space_id,client_id,session_id,dog_id,status')).filter(x=>x.space_id===s.id&&x.client_id===p.client_id&&x.status==='present'&&x.session_id!==r.id&&allowed.has(x.dog_id));
- const sessions=(await v743Batch('sessions','id',history.map(x=>x.session_id),'id,space_id,start_at,status,activity',scope)).filter(x=>x.space_id===s.id&&x.status!=='cancelled'&&x.activity===r.activity&&Date.parse(x.start_at)<Date.parse(r.start_at));
+ const sessions=(await v743Batch('sessions','id',history.map(x=>x.session_id),'id,space_id,start_at,status,activity,source',scope)).filter(x=>x.source!=='pedagogy_v825'&&x.space_id===s.id&&x.status!=='cancelled'&&x.activity===r.activity&&Date.parse(x.start_at)<Date.parse(r.start_at));
  const map=new Map(sessions.map(x=>[x.id,x]));
  const possible=history.filter(x=>map.has(x.session_id)).sort((a,b)=>Date.parse(map.get(b.session_id).start_at)-Date.parse(map.get(a.session_id).start_at));
  if(!possible.length)return null;

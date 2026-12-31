@@ -1,0 +1,8 @@
+# V8.25 Signature — pistes hors réservation et album groupé
+
+- Suivi pédagogique : sélectionner un binôme actif hors réservation, même sans passage par Reservio. Le rattachement technique privé, terminé et sans notification maintient la relation élève/chien, sans décompte ni création de rendez-vous public. Seul l’administrateur propriétaire peut créer ce rattachement, conformément aux règles existantes.
+- Champs principaux simplifiés, localisation, traceur, connue/simple/double aveugle ; les anciennes valeurs sont conservées. Météo, température et vent sont facultatifs. Les métadonnées GPX explicites et non ambiguës sont reprises si disponibles ; aucun appel à un service météo ou géocodage externe.
+- Galerie : sélectionner plusieurs médias d’un album, progression et reprise des échecs (dans la sélection ouverte), destinataire identique pour tout le lot, limite existante de 50 Mo par fichier et modération inchangée. Les quotas de stockage restent applicables.
+- Agenda Reservio : création du dossier depuis une identité inconnue détectée dans une description Reservio confirmée, après vérification du prénom et du nom. Contrôle serveur des identités déjà connues / archivées. Aucune invitation, chien fictif, présence ou forfait créé automatiquement. Les événements dépourvus de coordonnées exploitables restent à traiter manuellement.
+- Appliquer `database/v825_independent_trails.sql` avant mise en ligne. Migration additive, règles existantes conservées. Les tests de transaction doivent être annulés. 
+- Vérification navigateur sur données fictives : 100 fichiers, erreur d’envoi et reprise sans doublon, album privé ; piste indépendante sans réservation ; récupération des métadonnées.

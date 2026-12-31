@@ -87,6 +87,7 @@ async function v821Assign(ctx,p){
   await v821Upload(ctx,dp,df,dr.file_hash);await v821Upload(ctx,rp,rf,rr.file_hash);
   ctx.check();
   const payload={id,participant_id:participant,instructor_id:ctx.uid,training_date:group.date,trail_number:1,distance_meters:Math.round(dog.distance),duration_seconds:Math.round(dog.duration),trail_age_minutes:Math.round((dog.start-runner.start)/60000),gpx_dog_path:dp,gpx_runner_path:rp,gpx_trail_age_s:Math.round((dog.start-runner.start)/1000)};
+  if(typeof v825MergedMeta==='function')Object.assign(payload,v825MergedMeta({dog,runner}));
   for(const [kind,a] of [['dog',dog],['runner',runner]])Object.assign(payload,{['gpx_'+kind+'_distance_m']:a.distance,['gpx_'+kind+'_duration_s']:Math.round(a.duration),['gpx_'+kind+'_speed_kmh']:a.distance/a.duration*3.6,['gpx_'+kind+'_start_at']:new Date(a.start).toISOString()});
   try{await api('training_records','POST',payload);}catch(e){if(e.httpStatus!==409)throw e;}
   ctx.check();rows=await api(query);ctx.check();

@@ -28,7 +28,7 @@ function v824TrailList(parent,rows,renderDetails){
  history.addEventListener('toggle',()=>{if(history.open&&!drawn){append();if(drawn<archive.length)more=button(history,'Afficher '+Math.min(archive.length-drawn,20)+' autres pistes',append);}});
 }
 function v824SharedDetails(body,r){
- for(const [key,label] of [['distance_meters','Distance (m)'],['duration_seconds','Durée (s)'],['trail_age_minutes','Ancienneté (min)'],['environment','Environnement'],['weather','Météo'],['exercise_type','Exercice'],['blind_type','Type d’aveugle'],['difficulty','Difficulté'],['objectives','Objectifs'],['result','Résultat'],['instructor_feedback','Bilan de l’instructeur'],['next_objectives','Prochains objectifs']])v743Line(body,label,r[key]);
+ for(const [key,label] of [['distance_meters','Distance (m)'],['duration_seconds','Durée (s)'],['trail_age_minutes','Ancienneté (min)'],['location','Localisation'],['traceur_name','Traceur'],['environment','Environnement (historique)'],['weather','Météo'],['temperature','Température (°C)'],['wind_direction','Direction du vent'],['wind_speed','Vitesse du vent'],['exercise_type','Exercice'],['blind_type','Type d’aveugle'],['difficulty','Difficulté'],['objectives','Objectifs'],['result','Résultat'],['instructor_feedback','Bilan de l’instructeur'],['next_objectives','Prochains objectifs']])v743Line(body,label,r[key]);
 }
 async function v824StoredRecord(ctx,r){
  if(!ctx.live()||!v743ValidId(r.id)||!v743ValidId(r.participant_id))throw Error('Contexte pédagogique modifié.');
