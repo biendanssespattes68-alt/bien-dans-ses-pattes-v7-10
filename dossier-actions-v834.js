@@ -18,7 +18,7 @@ function v834Exactly(rows,expected){
 }
 function v834Name(v){return String(v||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ');}
 function v834DateValid(v){return typeof v==='string'&&v87DateValid(v);}
-const v834DogFields=['name','breed','sex','birth_date','mantrailing_level','education_level'];
+const v834DogFields=['name','breed','sex','birth_date','identification_number','mantrailing_level','education_level'];
 function v834DogDraft(values){
  const draft=Object.fromEntries(v834DogFields.map(k=>[k,String(values[k]??'').trim()||null]));
  if(!draft.name||draft.name.length>100)throw Error('Renseigne le nom du chien (100 caractères maximum).');
@@ -50,6 +50,7 @@ async function v834SaveDog(ctx,c,original,values,id){
  await v834FreshClient(ctx,c);
  const dogs=await v743LoadDogs(c.id);v834Assert(ctx,c);
  if(dogs.some(d=>d.id!==id&&v834Name(d.name)===v834Name(draft.name)))throw Error('Un chien porte déjà ce nom dans le dossier. Vérifie sa fiche avant d’en créer un autre.');
+ if(draft.identification_number&&dogs.some(d=>d.id!==id&&v834Name(d.identification_number)===v834Name(draft.identification_number)))throw Error('Ce numéro d’identification figure déjà dans le dossier.');
  const expected={id,client_id:c.id,...draft,active:true};
  if(!original)return v834Create('dogs',v834DogQuery(c,id),expected,expected,live);
  if(original.id!==id||original.client_id!==c.id||original.active!==true)throw Error('Chien non modifiable.');
@@ -69,7 +70,7 @@ function v834DogEditor(parent,ctx,c,original=null){
  const id=original?.id||crypto.randomUUID();
  el('h4',original?'Modifier '+original.name:'Ajouter un chien',box);
  const inputs={};
- for(const [k,l,t] of [['name','Nom du chien'],['breed','Race'],['sex','Sexe'],['birth_date','Date de naissance','date'],['mantrailing_level','Niveau mantrailing'],['education_level','Niveau éducation']]){
+ for(const [k,l,t] of [['name','Nom du chien'],['breed','Race'],['sex','Sexe'],['birth_date','Date de naissance','date'],['identification_number','Puce / identification'],['mantrailing_level','Niveau mantrailing'],['education_level','Niveau éducation']]){
   if(k==='sex'){
    const opts=[['','Non renseigné'],['female','Femelle'],['male','Mâle']];if(original?.sex&&!opts.some(x=>x[0]===original.sex))opts.push([original.sex,original.sex]);
    inputs[k]=select(box,l,opts);inputs[k].value=original?.sex||'';
@@ -154,11 +155,11 @@ async function v834CreatePass(ctx,c,service,price,id,day){
 async function v834PassEditor(parent,ctx,c,existing){
  if(!v834CanEdit(ctx,c)||!v87CanUse(ctx.s))return;
  parent.querySelector('.v834-pass-editor')?.remove();const box=el('div',null,parent);box.className='v834-editor v834-pass-editor';
- el('h4','Créer un forfait pour '+person(c),box);const info=el('p','Chargement du catalogue…',box);const catalog=await v834PassCatalog(ctx,c);
+ el('h4','Créer un forfait pour '+person(c),box);const info=el('p','Chargement du catalogue…',box);let catalog;try{catalog=await v834PassCatalog(ctx,c);}catch(e){if(ctx.live()&&box.isConnected){info.textContent=e.message;button(box,'Fermer',()=>box.remove());}return;}
  if(!ctx.live()||!box.isConnected)return;
  if(!catalog.length){info.textContent='Aucun Pass actif dans le catalogue.';button(box,'Fermer',()=>box.remove());return;}
  const id=crypto.randomUUID(),day=v742Today();
- const svc=select(box,'Pass',[['','Choisir'],...catalog.map(v=>[v.id,v.name+' · '+v.session_count+' séances · '+v743Money(v.price)])]);
+ const svc=select(box,'Pass',[['','Choisir'],...catalog.map(v=>[v.id,v.name+' · '+v.session_count+' séances · '+v743Money(v.price)])]);svc.setAttribute('aria-label','Pass');
  const price=field(box,'Prix convenu (€)','','number');price.min='0';price.step='0.01';
  const msg=el('p','',box);msg.setAttribute('role','status');
  const update=()=>{const v=catalog.find(x=>x.id===svc.value);price.value=v?Number(v.price):'';info.textContent=v?'Achat le '+v742Date(day)+' · '+v.session_count+' séances · expiration automatique + 1 an. Aucun règlement ni décompte enregistré.':'Choisis le forfait à créer.';msg.textContent=v&&existing.some(p=>p.active&&p.service_id===v.id&&Number(p.remaining_sessions)>0)?'Attention : ce dossier possède déjà un forfait actif de cette prestation. Vérifie qu’il s’agit bien d’un nouvel achat.':'';};
