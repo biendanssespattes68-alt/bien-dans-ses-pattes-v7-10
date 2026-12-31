@@ -17,7 +17,7 @@ function v82ProgressStats(rows){
  return {tracks:rows.length,sessions:new Set(rows.map(x=>x.session_id).filter(Boolean)).size,distance:dist.length?dist.reduce((n,r)=>n+Number(r.distance_meters),0):null,distanceCount:dist.length,duration:duration.length?duration.reduce((n,r)=>n+Number(r.duration_seconds),0):null,durationCount:duration.length,last:sorted[0]||null,goal:sorted.find(r=>String(r.next_objectives||'').trim())||null,feedback:sorted.find(r=>String(r.instructor_feedback||'').trim())||null};
 }
 const v82Duration=n=>{if(n==null)return '—';const h=Math.floor(n/3600),m=Math.floor(n%3600/60),s=n%60;return [h?h+' h':null,m?m+' min':null,s||(!h&&!m)?s+' s':null].filter(Boolean).join(' ');};
-function v82ProgressPanel(parent,rows,options=[]){
+function v82ProgressPanel(parent,rows,options=[],renderTrails=null){
  const shell=el('section',null,parent);shell.className='v82-progress';el('h3','Progression enregistrée',shell);
  const filters=el('div',null,shell);filters.className='v82-progress-filters';
  const dog=options.length?select(filters,'Binôme / chien',[['','Tous'],...options]):null;
@@ -34,6 +34,7 @@ function v82ProgressPanel(parent,rows,options=[]){
   if(stats.last?.training_date)v743Line(body,'Dernière piste',v742Date(stats.last.training_date));
   if(stats.feedback)v743Line(body,'Dernier retour ('+v742Date(stats.feedback.training_date)+')',stats.feedback.instructor_feedback);
   if(stats.goal){const next=el('div',null,body);next.className='v82-next-goal';el('strong','Prochains objectifs',next);el('p',stats.goal.next_objectives,next);if(stats.goal.training_date)el('small','Renseignés le '+v742Date(stats.goal.training_date),next);}
+  if(renderTrails)v824TrailList(body,selected,renderTrails);
  }
  if(dog)dog.onchange=draw;from.onchange=to.onchange=draw;draw();
 }
@@ -42,9 +43,7 @@ async function v82PersonalTraining(c,s,g,ids){
  if(g!==generation||session?.user?.id!==uid)return;
  if(!Array.isArray(result)||result.some(r=>r.space_id!==s.id||!ids.has(r.client_id)))throw Error('Réponse pédagogique non valide.');
  const dogs=new Map(result.filter(r=>r.dog_id).map(r=>[r.dog_id,r.dog_name||'Chien']));
- v82ProgressPanel(c,result,[...dogs.entries()]);
- for(const r of result){const card=el('article',null,c);card.className='card';el('h3',[r.dog_name||'Binôme',v742Date(r.training_date),r.trail_number?'Piste '+r.trail_number:null].filter(Boolean).join(' · '),card);
- for(const [key,label] of [['distance_meters','Distance (m)'],['duration_seconds','Durée (s)'],['trail_age_minutes','Ancienneté (min)'],['environment','Environnement'],['exercise_type','Exercice'],['objectives','Objectifs'],['result','Résultat'],['instructor_feedback','Bilan de l’instructeur'],['next_objectives','Prochains objectifs']])v743Line(card,label,r[key]);}
+ v82ProgressPanel(c,result,[...dogs.entries()],v824SharedDetails);
 }
 function v82AmiAuthValid(authorizations,level,date){
  return !!date&&authorizations.some(a=>a.level===level&&a.active&&(!a.authorization_date||a.authorization_date<=date)&&(!a.expiry_date||a.expiry_date>=v82ParisToday()));

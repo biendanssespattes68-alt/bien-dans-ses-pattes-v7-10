@@ -2,9 +2,10 @@
 // Conservative matching: exact normalized names and date, both tracks,
 // unique present binôme and verified session. Unknown formats stay in inbox.
 const v821Norm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const v821ExportNorm=x=>v821Norm(String(x||'').replace(/[^\x00-\x7f]/g,'_'));
 const v821Date=ms=>Number.isFinite(ms)?new Date(ms).toLocaleDateString('sv-SE',{timeZone:'Europe/Paris'}):null;
 function v821Name(name){
- const m=/^(.+?)[ _-]+(?:(\d{2})[ _-](\d{2})[ _-](\d{4})|(\d{4})[ _-](\d{2})[ _-](\d{2}))[ _-]+\d{2}[ _:-]\d{2}(?:[ _:-]\d{2})?[ _-]+(dog|runner)\.gpx$/i.exec(name);
+ const m=/^(.+?)[ _-]+(?:(\d{2})[ _-](\d{2})[ _-](\d{4})|(\d{4})[ _-](\d{2})[ _-](\d{2}))[ _-]+\d{2}[ _:-]\d{2}(?:[ _:-]\d{2})?[ _-]+(dog|runner)(?: \(\d+\))?\.gpx$/i.exec(name);
  if(!m)return null;
  const date=m[4]?m[4]+'-'+m[3]+'-'+m[2]:m[5]+'-'+m[6]+'-'+m[7];
  if(!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)return null;
@@ -25,11 +26,14 @@ function v821Match(group,clientRows,dogs,ps,sessions,dogStart){
  // even if only one is present today. Never resolve by partial name.
  const pairs=[];
  for(const d of dogs){const c=clientRows.find(x=>x.id===d.client_id);if(!c||!c.firstname||!d.name)continue;
-  const f=v821Norm(c.firstname),n=v821Norm(d.name);
-  if([f+' et '+n,f+' '+n].includes(group.name))pairs.push({c,d});
+  const variants=new Set([v821Norm,v821ExportNorm].flatMap(norm=>{const f=norm(c.firstname),n=norm(d.name);return f&&n?[f+' et '+n,f+' '+n]:[];}));
+  if(variants.has(group.name))pairs.push({c,d});
  }
- if(pairs.length!==1)return [];
- const {c,d}=pairs[0];
+ // Archived duplicate dogs of the same conducteur are not candidates when
+ // exactly one active profile matches. Never resolve a collision across clients.
+ const active=pairs.filter(({c,d})=>c.active!==false&&d.active!==false);
+ if(active.length!==1||pairs.some(({c})=>c.id!==active[0].c.id))return [];
+ const {c,d}=active[0];
  return ps.filter(p=>p.status==='present'&&p.client_id===c.id&&p.dog_id===d.id).flatMap(p=>{
   const se=sessions.find(x=>x.id===p.session_id);
   if(!se||v821Date(Date.parse(se.start_at))!==group.date)return [];
@@ -43,18 +47,18 @@ async function v821DeterministicId(value){return v821Uuid(await v819Hash(new Tex
 async function v821Prepare(ctx,group){
  if(group.dog.length!==1||group.runner.length!==1)return null;
  // Owner's personal trails stay in their designated workflow.
- if(v815TrailCanUse(ctx.s)&&['stephane et thalia','stephane thalia','stephane et charlotte','stephane charlotte'].includes(group.name))return null;
+ if(v815TrailCanUse(ctx.s)&&['Stéphane et Thalia','Stéphane Thalia','Stéphane et Charlotte','Stéphane Charlotte'].some(n=>[v821Norm(n),v821ExportNorm(n)].includes(group.name)))return null;
  const df=await v819File(ctx.s,group.dog[0]),rf=await v819File(ctx.s,group.runner[0]);ctx.check();
  const dog=v819Parse(await df.text()),runner=v819Parse(await rf.text());
  if(!v821Pair(runner,dog,group.date))return null;
  const scope='space_id=eq.'+ctx.s.id;
  const [clients,ps,sessions]=await Promise.all([
-  v743Paged('clients',scope+'&select=id,firstname,lastname'),
+  v743Paged('clients',scope+'&select=id,firstname,lastname,active'),
   v743Paged('session_participants',scope+'&status=eq.present&select=id,client_id,dog_id,session_id,status'),
   v743Paged('sessions',scope+'&select=id,title,start_at,end_at,location')
  ]);
  ctx.check();
- const dogs=await v743Batch('dogs','client_id',clients.map(c=>c.id),'id,client_id,name');ctx.check();
+ const dogs=await v743Batch('dogs','client_id',clients.map(c=>c.id),'id,client_id,name,active');ctx.check();
  const candidates=v821Match(group,clients,dogs,ps,sessions,dog.start);
  if(candidates.length!==1)return null;
  return {group,df,rf,dog,runner,...candidates[0]};
@@ -62,7 +66,8 @@ async function v821Prepare(ctx,group){
 async function v821Upload(ctx,path,file,hash){
  ctx.check();
  // A deterministic path is safe after a retry only if existing bytes match.
- try{await gpxStorage(path,'POST',file);}catch(e){const blob=await gpxStorage(path,'GET');if(await v819Hash(new Uint8Array(await blob.arrayBuffer()))!==hash)throw Error('Conflit de stockage GPX. Fichiers conservés.');}
+ try{await gpxStorage(path,'POST',file);}catch(e){/* Existing deterministic object must match exactly. */}
+ ctx.check();const blob=await gpxStorage(path,'GET');ctx.check();if(await v819Hash(new Uint8Array(await blob.arrayBuffer()))!==hash)throw Error('Intégrité de l’archive GPX non confirmée. Fichiers conservés.');
  ctx.check();
 }
 async function v821Assign(ctx,p){
@@ -88,6 +93,7 @@ async function v821Assign(ctx,p){
  }
  if(rows.length!==1||!exact(rows[0]))throw Error('Fiche pédagogique non confirmée. GPX conservés.');
  // Retain original inbox files until the corresponding row is verified.
+ for(const [path,row] of [[dp,dr],[rp,rr]]){const blob=await gpxStorage(path,'GET');ctx.check();if(await v819Hash(new Uint8Array(await blob.arrayBuffer()))!==row.file_hash)throw Error('Archive GPX non confirmée. Fichiers conservés.');}
  await v819Remove(ctx.s,dr);ctx.check();await v819Remove(ctx.s,rr);return true;
 }
 async function v821Process(s,auto){

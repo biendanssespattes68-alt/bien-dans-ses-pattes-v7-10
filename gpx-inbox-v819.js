@@ -96,8 +96,14 @@ async function v819Reception(c,s,g){
  }else el('p','Pour automatiser les prochains partages, active « Rester connecté » lors de ta prochaine connexion sur cet appareil privé.',settings);
  const box=el('div',null,c);box.className='card';
  const input=field(box,'Importer des fichiers GPX','','file');input.multiple=true;input.accept='.gpx,application/gpx+xml';
+ const drop=el('div','Glisser-déposer les fichiers GPX ici (ou utiliser le sélecteur).',box);drop.className='v824-drop';
+ const pendingDrop=el('p','',box);let dropped=[];
+ drop.addEventListener('dragover',e=>{e.preventDefault();drop.dataset.dragging='true';});
+ drop.addEventListener('dragleave',()=>{drop.dataset.dragging='false';});
+ drop.addEventListener('drop',e=>{e.preventDefault();drop.dataset.dragging='false';if(!live()||busy)return;dropped=Array.from(e.dataTransfer?.files||[]);input.value='';pendingDrop.textContent=dropped.length+' fichier(s) sélectionné(s).';});
+ input.addEventListener('change',()=>{dropped=[];pendingDrop.textContent='';});
  button(box,'Importer et sauvegarder en ligne',async()=>{
-  if(!live())return;const files=Array.from(input.files||[]);if(!files.length)throw Error('Sélectionne un ou plusieurs GPX.');
+  if(!live())return;const files=dropped.length?dropped:Array.from(input.files||[]);if(!files.length)throw Error('Sélectionne un ou plusieurs GPX.');
   let count=0;const errors=[];
   for(const file of files){try{ctx.check();await v819Import(s,file);count++;}catch(e){errors.push(file.name+' : '+e.message);}}
   if(live()){if(v821AutoScope(s)&&!errors.length){const r=await v821Process(s,true);errors.push(...r.errors);await refresh();notice(count+' fichier(s) confirmé(s). '+v821ProcessMessage(r));return;}if(!errors.length)await render();else await refresh();notice(count+' fichier(s) confirmé(s) en ligne.'+(errors.length?' Non sauvegardés : '+errors.join(' ; '):''));}
