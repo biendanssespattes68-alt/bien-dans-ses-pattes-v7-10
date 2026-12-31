@@ -5,13 +5,13 @@ await db.exec(`
 create role anon;create role authenticated;create schema auth;
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 grant usage on schema auth to anon,authenticated;
-create table auth.users(id uuid primary key);
+create table auth.users(id uuid primary key,email text);
 create table spaces(id uuid primary key,slug text);
 create table clients(id uuid primary key,space_id uuid,active bool,archived_at timestamptz,user_id uuid,firstname text,lastname text,email text);
 create table space_memberships(space_id uuid,user_id uuid,role text,active bool);
 create table dogs(id uuid primary key,client_id uuid,name text,active bool);
 create table report_signature_assets_v827(id uuid primary key,space_id uuid,owner_user_id uuid,png_base64 text);
-insert into auth.users values ('${owner}'),('${id(2)}'),('${id(3)}');
+insert into auth.users values ('${owner}','owner@example.invalid'),('${id(2)}','pupil@example.invalid'),('${id(3)}','other@example.invalid');
 insert into spaces values ('${id(1)}','bdsp'),('${id(9)}','ucrpd');
 insert into clients values ('${id(4)}','${id(1)}',true,null,'${id(2)}','Test','Pupil','pupil@example.invalid'),('${id(5)}','${id(1)}',true,null,'${id(3)}','Other','Pupil','other@example.invalid');
 insert into space_memberships values ('${id(1)}','${owner}','admin',true),('${id(1)}','${id(2)}','client',true),('${id(1)}','${id(3)}','client',true);
@@ -19,6 +19,7 @@ insert into dogs values ('${id(6)}','${id(4)}','Nox',true),('${id(7)}','${id(5)}
 insert into report_signature_assets_v827 values ('${id(8)}','${id(1)}','${owner}',encode(decode('89504e470d0a1a0a000000000000000000000000','hex'),'base64'));
 `);
 await db.exec(fs.readFileSync('database/v829_stages.sql','utf8'));
+await db.exec(fs.readFileSync('database/v830_stages_retroactive.sql','utf8'));
 async function as(role,uid=''){await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[uid]);await db.exec('set role '+role);}
 await as('authenticated',owner);
 const stage=(await db.query("insert into stages_v829(space_id,title,start_at,end_at,location,capacity,published) values($1,'Stage fictif',now()+interval '1 day',now()+interval '2 days','Terrain',2,true) returning id,token",[id(1)])).rows[0];
@@ -45,5 +46,30 @@ assert.equal((await db.query('select * from stage_documents_v829')).rows.length,
 await as('authenticated',id(3));assert.equal((await db.query('select * from stage_documents_v829')).rows.length,0);
 await as('anon');assert.equal((await db.query('select * from stage_public_info_v829($1)',[stage.token])).rows.length,0);
 await assert.rejects(db.query('select * from stage_documents_v829'),/permission denied/);
-await db.close();console.log('PASS external link, consent, idempotency, pupil without re-registration, RLS isolation, confirmed presence, signed snapshot.');
+await as('authenticated',owner);
+const past=(await db.query("insert into stages_v829(space_id,title,start_at,end_at,location,capacity,published) values($1,'Stage passé fictif',now()-interval '10 days',now()-interval '7 days','Terrain',3,false) returning id,token",[id(1)])).rows[0];
+const manual=(kind,client=null,dog=null,consent=false,present=true)=>db.query("select stage_manual_add_v830($1,$2,$3,$4,'Ext','Historique',null,'',$5,$6) AS entry",[past.id,kind,client,dog,consent,present]);
+await assert.rejects(manual('manual_pupil',id(4),null,false,false),/présence réelle/);
+await assert.rejects(manual('manual_pupil',id(4),id(7)));
+await assert.rejects(manual('manual_external'),/Accord/);
+const self=(await manual('manual_self')).rows[0].entry;
+await assert.rejects(manual('manual_self'),/existe déjà/);
+const pupil=(await manual('manual_pupil',id(4))).rows[0].entry;
+await assert.rejects(manual('manual_pupil',id(4)),/existe déjà/);
+await db.query('select stage_manual_dog_v830($1,$2)',[pupil,id(6)]);
+await assert.rejects(db.query('select stage_manual_dog_v830($1,$2)',[pupil,id(7)]));
+const ext=(await manual('manual_external',null,null,true)).rows[0].entry;
+await assert.rejects(manual('manual_pupil',id(5)),/complet/);
+for(const entry of [self,pupil,ext])await db.query("select stage_certificate_sign_v830($1,'',$2)",[entry,id(8)]);
+await assert.rejects(db.query('select stage_manual_dog_v830($1,null)',[pupil]),/déjà signé/);
+const signed=(await db.query('select document_kind,assessment,signed_at,stage_end from stage_documents_v829 where stage_id=$1',[past.id])).rows;
+assert.equal(signed.length,3);for(const d of signed){assert.equal(d.document_kind,'certificat');assert.equal(d.assessment,'');assert.ok(new Date(d.signed_at)>new Date(d.stage_end));}
+await as('authenticated',id(2));
+assert.equal((await db.query('select * from stage_documents_v829 where stage_id=$1',[past.id])).rows.length,1);
+await assert.rejects(manual('manual_self'),/Accès non autorisé/);
+await assert.rejects(db.query("select stage_certificate_sign_v830($1,'',$2)",[pupil,id(8)]),/administrateur/);
+await as('authenticated',id(3));assert.equal((await db.query('select * from stage_documents_v829 where stage_id=$1',[past.id])).rows.length,0);
+await as('anon');assert.equal((await db.query('select * from stage_public_info_v829($1)',[past.token])).rows.length,0);
+await assert.rejects(manual('manual_self'),/permission denied/);
+await db.close();console.log('PASS external link, consent, idempotency, pupil without re-registration, RLS isolation, confirmed presence, signed snapshot; retrospective registration, real signature date, certificate-only, isolated RLS and capacity.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

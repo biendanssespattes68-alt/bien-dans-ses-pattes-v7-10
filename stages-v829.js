@@ -3,8 +3,8 @@
 // explicitly signed immutable snapshots are available to pupils.
 const v829StageModule='Stages';
 const v829StageFields='id,space_id,title,start_at,end_at,location,description,capacity,token,published';
-const v829EntryFields='id,stage_id,space_id,client_id,dog_id,firstname,lastname,email,dog_name,experience,status,consent_at,created_at';
-const v829DocFields='id,participant_id,stage_id,space_id,stage_title,stage_start,stage_end,stage_location,participant_name,dog_name,assessment,certificate_caption,signed_at,signature_png';
+const v829EntryFields='id,stage_id,space_id,client_id,dog_id,firstname,lastname,email,dog_name,experience,status,consent_at,created_at,participant_source';
+const v829DocFields='id,participant_id,stage_id,space_id,stage_title,stage_start,stage_end,stage_location,participant_name,dog_name,assessment,certificate_caption,signed_at,signature_png,document_kind';
 const v829StageStatuses={pending:'À valider',confirmed:'Confirmé',present:'Présent',absent:'Absent',refused:'Refusé'};
 const v829StageDate=value=>new Date(value).toLocaleString('fr-FR',{dateStyle:'long',timeStyle:'short',timeZone:'Europe/Paris'});
 function v829StageLink(r){return new URL('stage.html#'+r.token,location.href).href;}
@@ -21,7 +21,7 @@ async function v829StagePrint(documents,certificate,w){
  d.head.append(style);
  function make(tag,cls,txt,parent){const n=d.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;parent.append(n);return n;}
  for(const r of documents){
-  if(!/^[A-Za-z0-9+/]+={0,2}$/.test(r.signature_png||'')||!r.signature_png.startsWith('iVBORw0KGgo')||!r.signed_at)continue;
+  if((!certificate&&r.document_kind==='certificat')||!/^[A-Za-z0-9+/]+={0,2}$/.test(r.signature_png||'')||!r.signature_png.startsWith('iVBORw0KGgo')||!r.signed_at)continue;
   const sheet=make('article','sheet',null,d.body);if(logoData){const logo=make('img','logo',null,sheet);logo.src=logoData;logo.alt='Bien dans ses pattes';}
   make('div','brand','Bien dans ses pattes · Mantrailing',sheet);
   make('h1','heading',certificate?'Certificat de participation':'Bilan individuel de stage',sheet);
@@ -30,7 +30,7 @@ async function v829StagePrint(documents,certificate,w){
   if(r.dog_name)make('div','meta','Avec '+r.dog_name,sheet);
   if(certificate)make('div','meta','Pour sa participation au stage',sheet);
   const title=make('div','stage',r.stage_title,sheet);if(certificate&&r.stage_title.length>95)title.style.fontSize='14pt';make('p','meta',v829StageDate(r.stage_start)+' — '+v829StageDate(r.stage_end)+' · '+r.stage_location,sheet);
-  make('p','caption',certificate?(r.certificate_caption||'En reconnaissance de son engagement et du travail réalisé au cours du stage.'):r.assessment,sheet);
+  make('p','caption',certificate?(r.certificate_caption||'Attestation établie pour confirmer sa participation au stage.'):r.assessment,sheet);
   const sig=make('img','sig',null,sheet);sig.src='data:image/png;base64,'+r.signature_png;sig.alt='Signature Stéphane Jeannerey';
   make('p','footer','Stéphane Jeannerey · Éducateur comportementaliste · Instructeur certifié EMP · Instructeur certifiant AMI',sheet);
   make('p','footer','Signé le '+v829StageDate(r.signed_at)+' · '+r.id,sheet);
@@ -50,8 +50,9 @@ async function v829Stages(c,s,g,own=null){
   const creation=el('details',null,c);creation.className='card';el('summary','Créer un stage',creation);
   const title=field(creation,'Intitulé'),start=field(creation,'Début (heure locale)','','datetime-local'),end=field(creation,'Fin (heure locale)','','datetime-local'),loc=field(creation,'Lieu réel du stage'),capacity=field(creation,'Nombre de places','8','number');
   const desc=el('textarea',null,el('label','Présentation / niveau / modalités',creation));desc.maxLength=3000;
+  el('p','Un stage déjà terminé peut être enregistré ici pour éditer les attestations de présence.',creation);
   button(creation,'Créer le brouillon',async()=>{if(!live())return;const a=new Date(start.value),b=new Date(end.value),n=Number(capacity.value);
-   if(!title.value.trim()||!loc.value.trim()||!Number.isFinite(+a)||!Number.isFinite(+b)||+a>=+b||+a<Date.now()||!Number.isInteger(n)||n<1||n>80)throw Error('Vérifie les informations du stage.');
+   if(!title.value.trim()||!loc.value.trim()||!Number.isFinite(+a)||!Number.isFinite(+b)||+a>=+b||!Number.isInteger(n)||n<1||n>80)throw Error('Vérifie les informations du stage.');
    await api('stages_v829','POST',{space_id:s.id,title:title.value.trim(),start_at:a.toISOString(),end_at:b.toISOString(),location:loc.value.trim(),description:desc.value.trim(),capacity:n,published:false});
    if(live())await render();
   });
@@ -62,7 +63,7 @@ async function v829Stages(c,s,g,own=null){
   v743Paged('stages_v829',scope+'&select='+v829StageFields,'start_at.desc,id.asc'),
   v743Paged('stage_participants_v829',scope+'&select='+v829EntryFields,'created_at.asc,id.asc'),
   // Load metadata first; large signatures are only loaded for the act of printing.
-  v743Paged('stage_documents_v829',scope+'&select=id,participant_id,stage_id,space_id,signed_at,stage_title,participant_name','signed_at.desc,id.asc')
+  v743Paged('stage_documents_v829',scope+'&select=id,participant_id,stage_id,space_id,signed_at,stage_title,participant_name,document_kind','signed_at.desc,id.asc')
  ]);
  if(!live())return;
  async function open(ids,cert){
@@ -72,6 +73,36 @@ async function v829Stages(c,s,g,own=null){
   await v829StagePrint(result,cert,w);}catch(e){if(!w.closed)w.close();throw e;}
  }
  const latest=v829LatestDocs(docs);
+ const reports=v829LatestDocs(docs.filter(d=>d.document_kind!=='certificat'));
+ let pupilsPromise,sigsPromise;const getPupils=()=>pupilsPromise??=v743Paged('clients',scope+'&active=eq.true&archived_at=is.null&select=id,firstname,lastname,email','firstname.asc,lastname.asc,id.asc');
+ const getSigs=()=>sigsPromise??=api('report_signature_assets_v827?'+scope+'&select=id,created_at&order=created_at.desc&limit=10');
+ const dogChoices=async id=>id?[['','Non renseigné / sans chien'],...(await v743Paged('dogs','client_id=eq.'+v743Id(id)+'&active=eq.true&select=id,name','name.asc,id.asc')).map(d=>[d.id,d.name])]:[['','Non renseigné / sans chien']];
+ function replaceOptions(sel,opts){sel.replaceChildren();for(const [v,t] of opts)el('option',t,sel).value=v;}
+ async function manualForm(card,r){
+  const form=el('details',null,card);el('summary','Ajouter un participant au stage passé',form);
+  let loaded=false;
+  form.addEventListener('toggle',async()=>{if(!form.open||loaded||!live())return;loaded=true;
+   try{
+    const pupils=await getPupils();if(!live())return;
+    const source=select(form,'Type de participant',[['manual_pupil','Élève existant'],['manual_self','Moi — instructeur participant'],['manual_external','Participant extérieur']]);
+    const existing=el('div',null,form),client=select(existing,'Élève',[['','Choisir une fiche'],...pupils.map(p=>[p.id,p.firstname+' '+p.lastname+(p.email?' · '+p.email:'')])]);
+    const dog=select(existing,'Chien (facultatif)',[['','Non renseigné / sans chien']]);
+    const exterior=el('div',null,form);const first=field(exterior,'Prénom'),last=field(exterior,'Nom'),email=field(exterior,'E-mail (facultatif)','','email');
+    const consent=field(exterior,'Je confirme disposer de son accord pour enregistrer ces informations','','checkbox');
+    const other=el('div',null,form),dogName=field(other,'Nom du chien (facultatif)');
+    const show=()=>{existing.hidden=source.value!=='manual_pupil';exterior.hidden=source.value!=='manual_external';other.hidden=source.value==='manual_pupil';};
+    source.onchange=show;show();
+    client.onchange=async()=>{const id=client.value;replaceOptions(dog,[['','Chargement…']]);dog.disabled=true;try{const choices=await dogChoices(id);if(live()&&client.value===id)replaceOptions(dog,choices);}catch(e){if(live())notice(e.message||'Chiens indisponibles');}finally{if(live()&&client.value===id)dog.disabled=false;}};
+    const present=field(form,'Je confirme sa participation réelle à ce stage','','checkbox');
+    button(form,'Enregistrer la présence',async()=>{if(!live()||!present.checked)throw Error('Confirme la présence réelle.');const kind=source.value;
+     if(kind==='manual_pupil'&&(!client.value||dog.disabled))throw Error('Sélectionne la fiche élève.');
+     if(kind==='manual_external'&&(!first.value.trim()||!last.value.trim()||!consent.checked))throw Error('Renseigne son identité et confirme son accord.');
+     await api('rpc/stage_manual_add_v830','POST',{p_stage:r.id,p_source:kind,p_client:kind==='manual_pupil'?client.value:null,p_dog:kind==='manual_pupil'?(dog.value||null):null,p_first:kind==='manual_external'?first.value.trim():null,p_last:kind==='manual_external'?last.value.trim():null,p_email:kind==='manual_external'?email.value.trim():null,p_dog_name:kind==='manual_pupil'?null:dogName.value.trim(),p_consent:kind==='manual_external'&&consent.checked,p_present:true});if(live())await render();
+    });
+   }catch(e){loaded=false;notice(e.message||'Impossible de charger les élèves.');}
+  });
+ }
+
  if(!stages.length)el('p',admin?'Aucun stage enregistré. Crée un premier stage.':'Aucun stage proposé pour le moment.',list);
  for(const r of stages){
   const card=el('article',null,list);card.className='card v829-stage';el('h3',r.title,card);
@@ -79,13 +110,14 @@ async function v829Stages(c,s,g,own=null){
   if(r.description)el('p',r.description,card).style.whiteSpace='pre-wrap';
   const all=entries.filter(e=>e.stage_id===r.id),ended=Date.parse(r.end_at)<=Date.now(),started=Date.parse(r.start_at)<=Date.now();
   if(admin){
-   el('strong',(r.published?'Publié':'Brouillon')+' · '+all.filter(e=>['confirmed','present'].includes(e.status)).length+'/'+r.capacity+' places confirmées',card);
-   button(card,r.published?'Fermer le lien public':'Publier et ouvrir les inscriptions',async()=>{if(!live())return;if(started&&!r.published)throw Error('Le stage a commencé.');await api('stages_v829?'+scope+'&id=eq.'+v743Id(r.id),'PATCH',{published:!r.published});if(live())await render();});
+   el('strong',(ended?'Stage passé · attestations':r.published?'Publié':'Brouillon')+' · '+all.filter(e=>['confirmed','present'].includes(e.status)).length+'/'+r.capacity+' places confirmées',card);
+   if(!started||r.published)button(card,r.published?'Fermer le lien public':'Publier et ouvrir les inscriptions',async()=>{if(!live())return;if(started&&!r.published)throw Error('Le stage a commencé.');await api('stages_v829?'+scope+'&id=eq.'+v743Id(r.id),'PATCH',{published:!r.published});if(live())await render();});
    if(r.published&&!started){const a=el('a','Lien d’inscription externe',card);a.href=v829StageLink(r);a.target='_blank';a.rel='noopener noreferrer';button(card,'Copier le lien',async()=>{await navigator.clipboard.writeText(v829StageLink(r));notice('Lien copié.');});try{const q=el('details',null,card);el('summary','QR code du stage',q);const canvas=window.makeInscriptionQR(v829StageLink(r));canvas.style.cssText='display:block;width:200px;max-width:100%;height:auto';q.append(canvas);const download=el('a','Télécharger le QR code',q);download.href=canvas.toDataURL('image/png');download.download='qr-stage.png';}catch{}}
    const edit=el('details',null,card);el('summary','Modifier le stage',edit);const t=field(edit,'Intitulé',r.title),place=field(edit,'Lieu',r.location),descr=el('textarea',null,el('label','Présentation',edit));descr.value=r.description;
    button(edit,'Enregistrer',async()=>{if(!live())return;await api('stages_v829?'+scope+'&id=eq.'+v743Id(r.id),'PATCH',{title:t.value.trim(),location:place.value.trim(),description:descr.value.trim()});if(live())await render();});
    const signed=all.map(e=>latest.get(e.id)).filter(Boolean);if(signed.length)button(card,'Imprimer les certificats ('+signed.length+')',()=>open(signed.map(d=>d.id),true));
    el('h4','Participants',card);
+   if(ended)await manualForm(card,r);
   }else if(r.published&&!started){
    for(const profile of own){
     const signup=el('details',null,card);el('summary','M’inscrire avec '+profile.firstname,signup);
@@ -97,24 +129,34 @@ async function v829Stages(c,s,g,own=null){
   }
   for(const entry of all){
    const row=el('div',null,card);row.className='v829-stage-entry';
-   el('strong',entry.firstname+' '+entry.lastname+(entry.dog_name?' · '+entry.dog_name:' · Sans chien'),row);
+   el('strong',entry.firstname+' '+entry.lastname+(entry.dog_name?' · '+entry.dog_name:entry.participant_source?.startsWith('manual_')?'':' · Sans chien'),row);
    el('p',v829StageStatuses[entry.status]||entry.status,row);
-   if(admin){el('p',(entry.client_id?'Élève existant':'Participant extérieur')+' · '+entry.email,row);if(entry.experience)el('p',entry.experience,row);
+   if(admin){el('p',(entry.participant_source==='manual_self'?'Instructeur participant':entry.client_id?'Élève existant':'Participant extérieur')+(entry.email?' · '+entry.email:''),row);if(entry.experience)el('p',entry.experience,row);
     const action=async status=>{if(!live())return;await api('rpc/stage_status_v829','POST',{p_entry:entry.id,p_status:status});if(live())await render();};
     if(entry.status==='pending'){button(row,'Valider',()=>action('confirmed'));if(!started)button(row,'Refuser',()=>action('refused'));}
     if(entry.status==='confirmed'){if(started){button(row,'Présent',()=>action('present'));button(row,'Absent',()=>action('absent'));}else button(row,'Annuler la place',()=>action('refused'));}
     if(entry.status==='present'&&ended){
-     const sign=el('details',null,row);el('summary',latest.has(entry.id)?'Signer une nouvelle version du bilan':'Rédiger et signer le bilan + certificat',sign);
+     if(entry.participant_source==='manual_pupil'&&!latest.has(entry.id)){
+      const assoc=el('details',null,row);el('summary','Renseigner le chien (facultatif)',assoc);
+      let opened=false;assoc.addEventListener('toggle',async()=>{if(!assoc.open||opened||!live())return;opened=true;try{const opts=await dogChoices(entry.client_id);if(!live())return;const dog=select(assoc,'Chien présent',opts);dog.value=entry.dog_id||'';button(assoc,'Enregistrer le chien',async()=>{if(!live())return;await api('rpc/stage_manual_dog_v830','POST',{p_entry:entry.id,p_dog:dog.value||null});if(live())await render();});}catch(e){opened=false;notice(e.message||'Chiens indisponibles');}});
+     }
+     const cert=el('details',null,row);el('summary',latest.has(entry.id)?'Signer un nouveau certificat seul':'Signer le certificat de participation seul',cert);
+     const certCaption=el('textarea',null,el('label','Mention du certificat (facultatif)',cert));certCaption.maxLength=280;
+     if(entry.participant_source==='manual_self')certCaption.value='En qualité d’instructeur participant.';
+     const sigs=await getSigs();if(!live())return;
+     if(!sigs.length)el('p','Ajoute d’abord ton scan de signature dans un bilan pédagogique signé.',cert);
+     else{const signature=select(cert,'Signature enregistrée',sigs.map(a=>[a.id,'Scan du '+v829StageDate(a.created_at)]));const confirm=field(cert,'Je confirme et signe cette attestation de présence','','checkbox');
+     button(cert,'Signer le certificat',async()=>{if(!live()||!confirm.checked)throw Error('Confirme la signature de cette attestation.');await api('rpc/stage_certificate_sign_v830','POST',{p_entry:entry.id,p_caption:certCaption.value.trim(),p_signature:signature.value});if(live())await render();});}
+     const sign=el('details',null,row);el('summary',reports.has(entry.id)?'Signer une nouvelle version du bilan':'Rédiger et signer le bilan + certificat',sign);
      const assessment=el('textarea',null,el('label','Bilan personnalisé (objectifs, observations, acquis, suite)',sign));assessment.maxLength=12000;assessment.rows=6;
      const caption=el('textarea',null,el('label','Mention personnalisée du certificat (facultatif)',sign));caption.maxLength=280;
-     const sigs=await api('report_signature_assets_v827?'+scope+'&select=id,created_at&order=created_at.desc&limit=10');if(!live())return;
      if(!sigs.length)el('p','Ajoute d’abord ton scan de signature dans un bilan pédagogique signé.',sign);
      else{const signature=select(sign,'Signature enregistrée',sigs.map(a=>[a.id,'Scan du '+v829StageDate(a.created_at)]));
      const confirm=field(sign,'Je confirme le bilan et le certificat de ce participant','','checkbox');
      button(sign,'Signer et enregistrer',async()=>{if(!live()||!confirm.checked||!assessment.value.trim())throw Error('Rédige le bilan et confirme la signature.');await api('rpc/stage_sign_v829','POST',{p_entry:entry.id,p_assessment:assessment.value.trim(),p_caption:caption.value.trim(),p_signature:signature.value});if(live())await render();});}
     }
    }
-   const doc=latest.get(entry.id);if(doc){el('p','Signé le '+v829StageDate(doc.signed_at),row);button(row,'Imprimer le bilan',()=>open([doc.id],false));button(row,'Imprimer le certificat',()=>open([doc.id],true));}
+   const doc=latest.get(entry.id),report=reports.get(entry.id);if(doc){el('p','Certificat signé le '+v829StageDate(doc.signed_at),row);button(row,'Imprimer le certificat',()=>open([doc.id],true));}if(report)button(row,'Imprimer le bilan',()=>open([report.id],false));
   }
  }
  notice('Stages actualisés.');
