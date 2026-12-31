@@ -40,3 +40,4 @@ jobs:
       - run: node tests/v823_browser_test.cjs
       - run: node tests/v824_browser_test.cjs
       - run: node tests/v825_browser_test.cjs
+      - run: node tests/v827_browser_test.cjs

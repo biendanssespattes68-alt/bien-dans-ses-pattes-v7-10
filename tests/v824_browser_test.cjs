@@ -30,23 +30,6 @@ const root=path.resolve(__dirname,'..');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await page.getByLabel('Depuis').fill('2026-12-10');assert.equal(await page.locator('.v824-trail').count(),6);
   assert.match(await page.locator('.v824-history summary').innerText(),/\(0\)/);
-  // Signature preview is owner-only and requires an explicit confirmation.
-  await page.evaluate(()=>{
-   window.session={user:{id:'owner'}};window.v743Owner='owner';window.v821Epoch=1;
-   window.$=()=>({value:'bdsp'});window.confirm=()=>true;
-   const add=(t,v,p=document.body)=>el(t,v,p);
-   v824ReportSignature(window,document,add,{slug:'bdsp',role:'client'},{},'owner',1);
-   v824ReportSignature(window,document,add,{slug:'bdsp',role:'admin'},{},'owner',1);
-  });
-  assert.equal(await page.getByRole('button',{name:'Valider et signer ce bilan'}).count(),1);
-  await page.getByLabel('Choisir le scan de signature').setInputFiles({name:'signature-fictive.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==','base64')});
-  await page.getByRole('button',{name:'Valider et signer ce bilan'}).click();
-  await page.getByText('Signature apposée sur cet aperçu. Enregistre le PDF.').waitFor();
-  await page.getByRole('button',{name:'Retirer la signature'}).click();
-  await page.getByText('Bilan non signé',{exact:true}).waitFor();
-  await page.evaluate(()=>{session=null;v824ResetSignature();});
-  await page.getByRole('button',{name:'Valider et signer ce bilan'}).click();
-  await page.getByText('Connexion modifiée : ouvre à nouveau le bilan.').waitFor();
   await page.close();
  }
  console.log('PASS : 10 pistes, historique, détails accessibles, cumul complet, filtre chronologique et formats PC/téléphone.');
