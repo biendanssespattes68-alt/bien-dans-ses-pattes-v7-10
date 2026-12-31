@@ -3,7 +3,7 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http'),crypto=require('node:crypto');
 const root=path.resolve(__dirname,'..'),id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0'),space=id(1),user=id(2),client=id(3),dog=id(4),participant=id(5),session=id(6),date='2026-12-30';
 const database={inbox:[],records:[],objects:new Map()},failures=[],writes=[];
-let valid=true;
+let valid=true,lostNext=false;
 const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://localhost'),f=path.resolve(root,u.pathname==='/'?'index.html':'.'+u.pathname);if(!f.startsWith(root+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile()){res.writeHead(404);return res.end();}res.setHeader('content-type',({'.html':'text/html','.js':'application/javascript','.css':'text/css'}[path.extname(f)]||'application/octet-stream'));res.end(fs.readFileSync(f));});
 const xml=(a,b)=>'<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg><trkpt lat="47" lon="7"><time>'+date+'T'+a+'Z</time></trkpt><trkpt lat="47.001" lon="7.001"><time>'+date+'T'+b+'Z</time></trkpt></trkseg></trk></gpx>';
 (async()=>{
@@ -30,8 +30,8 @@ const xml=(a,b)=>'<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg><t
    return fulfill(scope().map(x=>{if(q.get('select').includes('content_base64'))return x;const {content_base64,...rest}=x;return rest;}));
   }
   if(table==='training_records'){
-   if(m==='POST'){const d=req.postDataJSON();assert.equal(d.participant_id,participant);writes.push(d);database.records.push(d);return fulfill([d]);}
-   return fulfill(database.records.filter(x=>(!q.has('id')||q.get('id')==='eq.'+x.id)&&(!q.has('participant_id')||q.get('participant_id')==='eq.'+x.participant_id||q.get('participant_id').startsWith('in.(')&&q.get('participant_id').slice(4,-1).split(',').includes(x.participant_id))));
+   if(m==='POST'){const d=req.postDataJSON();assert.equal(d.participant_id,participant);writes.push(d);database.records.push(d);if(lostNext){lostNext=false;return fulfill({message:'Réponse perdue (test)'},503);}return fulfill([d]);}
+   return fulfill(database.records.filter(x=>(!q.has('gpx_dog_path')||q.get('gpx_dog_path')==='eq.'+x.gpx_dog_path)&&(!q.has('id')||q.get('id')==='eq.'+x.id)&&(!q.has('participant_id')||q.get('participant_id')==='eq.'+x.participant_id||q.get('participant_id').startsWith('in.(')&&q.get('participant_id').slice(4,-1).split(',').includes(x.participant_id))));
   }
   if(p.includes('/storage/v1/object/')){const key=p.replace('/authenticated/','/');if(m==='POST'){database.objects.set(key,req.postDataBuffer());return fulfill({Key:key});}const b=database.objects.get(key);return r.fulfill({status:b?200:404,body:b||''});}
   if(p.endsWith('/get_dashboard_stats'))return fulfill({active_clients:1,active_dogs:1});
@@ -69,7 +69,23 @@ const xml=(a,b)=>'<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg><t
  await desktop.waitForFunction(()=>[...document.querySelectorAll('input[type=date]')].some(x=>x.value==='2026-12-30'));
  assert.equal(await desktop.getByLabel('Date',{exact:true}).inputValue(),'2026-12-30');
  await desktop.getByRole('button',{name:'Annuler',exact:true}).click();
+ // Guided pair: the two originals are transferred to the form without a second selection.
+ const pair2=[['Elodie_et_Luna_30_12_2026_12_00_runner.gpx',xml('10:30:00','10:32:00')],['Elodie_et_Luna_30_12_2026_12_03_dog.gpx',xml('10:33:00','10:35:00')]];
+ async function guided(){
+  await desktop.locator('#nav').getByRole('button',{name:/Réception GPX/}).click();
+  await desktop.locator('input[type=file]').setInputFiles(pair2.map(([name,body])=>({name,mimeType:'application/gpx+xml',buffer:Buffer.from(body)})));
+  await desktop.getByRole('button',{name:'Importer et sauvegarder en ligne'}).click();await desktop.getByRole('button',{name:'Préparer cette paire',exact:true}).click();
+  await desktop.getByText('GPX sélectionnés chargés. Vérifie le binôme, les mesures et enregistre la fiche.',{exact:true}).waitFor();
+  const chosen=desktop.locator('select').filter({has:desktop.locator('option[value="'+participant+'"]')});assert.equal(await chosen.inputValue(),participant);
+  assert.equal(await desktop.getByLabel('Date',{exact:true}).inputValue(),date);
+  assert.equal(await desktop.getByLabel('Distance (m)',{exact:true}).inputValue(),'135');
+  assert.equal(await desktop.getByLabel('Durée (secondes)',{exact:true}).inputValue(),'120');
+ }
+ await guided();lostNext=true;await desktop.getByRole('button',{name:'Enregistrer la piste',exact:true}).click();await desktop.waitForFunction(()=>document.querySelector('.notice').textContent.includes('Piste enregistrée.'));
+ assert.equal(database.records.length,2);assert.equal(database.inbox.length,1);assert.equal(writes.length,2);
+ // Re-importing the exact same pair links the same record; no duplicate is created.
+ await guided();await desktop.getByRole('button',{name:'Enregistrer la piste',exact:true}).click();await desktop.waitForFunction(()=>document.querySelector('.notice').textContent.includes('Piste enregistrée.'));assert.equal(database.records.length,2);assert.equal(writes.length,2);assert.equal(database.inbox.length,1);
  await page.locator('#mobile-nav').getByRole('button',{name:'Menu'}).click();await page.locator('#mobile-actions').getByRole('button',{name:'Déconnexion'}).click();await page.locator('input[type=password]').waitFor();assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('bdsp:v821:session:'))),false);
- assert.equal(writes.length,1);assert.deepEqual(failures,[]);await pc.close();await context.close();console.log('PASS : mobile share, persisted session, auto assignment, desktop pedagogical history, logout.');
+ assert.equal(writes.length,2);assert.deepEqual(failures,[]);await pc.close();await context.close();console.log('PASS : mobile share, persisted session, auto assignment, desktop pedagogical history, guided GPX, lost response recovery, repeated import, logout.');
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});
