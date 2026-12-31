@@ -16,11 +16,13 @@ const root=path.resolve(__dirname,'..'),sid='00000000-0000-4000-8000-00000000000
   await page.addScriptTag({content:helpers+'\n'+app.slice(app.indexOf('function normSearch('),app.indexOf('function parseGPX('))});
   for(const f of ['student-v742.js','dossier-v743.js','afc-v814.js','ami-dossier-v832.js','progression-v82.js'])await page.addScriptTag({path:path.join(root,f)});
   await page.evaluate(()=>v82AmiExams($('content'),space,generation));
-  await page.getByRole('button',{name:'Nouvel examen AMI',exact:true}).click();const form=page.locator('.v82-exam-form');
-  await form.getByLabel('Conducteur',{exact:true}).selectOption(cid);await form.getByLabel('Chien',{exact:true}).selectOption(did);await form.getByText('000000000000001',{exact:true}).waitFor();
-  const tariff=form.getByLabel('Tarif par binôme (€)',{exact:true});assert.equal(await tariff.inputValue(),'60');assert.equal(await tariff.evaluate(e=>e.readOnly),true);
-  await form.getByLabel('Niveau AMI',{exact:true}).selectOption('MT5');assert.equal(await tariff.inputValue(),'100');assert.equal(await form.getByLabel('Niveau AMI',{exact:true}).locator('option').count(),5);
-  assert.equal(await form.getByLabel(/Numéro de certificat|Expiration/).count(),0);await form.getByRole('button',{name:'Enregistrer le dossier AMI',exact:true}).click();
+  await page.getByRole('button',{name:'Nouvel examen AMI',exact:true}).click();const form=page.locator('.v82-exam-form');await form.waitFor({timeout:5000});assert.ok(await form.locator('select').count()>=3,'Formulaire incomplet : '+await page.locator('.notice').textContent());
+  const selectByPrefix=label=>form.locator('label').filter({hasText:new RegExp('^'+label)}).locator('select');
+  await selectByPrefix('Conducteur').selectOption(cid);await selectByPrefix('Chien').selectOption(did);await form.getByText('000000000000001',{exact:true}).waitFor();
+  const tariff=form.locator('label').filter({hasText:'Tarif par binôme (€)'}).locator('input');assert.equal(await tariff.inputValue(),'60');assert.equal(await tariff.evaluate(e=>e.readOnly),true);
+  await selectByPrefix('Niveau AMI').selectOption('MT5');assert.equal(await tariff.inputValue(),'100');assert.equal(await selectByPrefix('Niveau AMI').locator('option').count(),5);
+  assert.equal(await form.locator('label').filter({hasText:/Numéro de certificat|Expiration/}).count(),0);await form.getByRole('button',{name:'Enregistrer le dossier AMI',exact:true}).click();
+  await page.waitForFunction(()=>writes.length===1,undefined,{timeout:5000}).catch(async e=>{throw Error('Enregistrement fictif non confirmé : '+await page.locator('.notice').textContent()+' / '+e.message);});
   assert.equal(await page.evaluate(()=>writes[0]?.d.exam_fee),100);assert.equal(await page.evaluate(()=>Object.hasOwn(writes[0].d,'certificate_number')),false);assert.equal(await page.evaluate(()=>Object.hasOwn(writes[0].d,'expiry_date')),false);
   await form.getByRole('button',{name:'Fermer',exact:true}).click();await page.getByText('Dossier de transmission AFC — 3 PDF',{exact:true}).click();
   const grid=page.getByLabel('Grille officielle AMI remplie (PDF)',{exact:true}),proof=page.getByLabel('Carte ou justificatif d’adhésion AFC (PDF)',{exact:true});
