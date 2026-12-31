@@ -26,17 +26,7 @@ async function v89Dashboard(parent,s,g){
  if(!v84CanUse(s))return;
  const uid=session.user.id,live=()=>v743Live(s,g,uid)&&v84CanUse(s)&&current===modules[0]&&parent.isConnected;
  const panel=el('section',null,parent);panel.className='v89-admin';
- const title=el('div',null,panel);title.className='v89-welcome';
- el('span',new Date().toLocaleDateString('fr-FR',{timeZone:'Europe/Paris',weekday:'long',day:'numeric',month:'long',year:'numeric'}),title).className='v89-date';
- el('h2','Bonjour Stéphane',title);el('p','Ton espace de travail · Bien dans ses pattes',title);
- const actions=el('div',null,panel);actions.className='v89-quick';
- const quick=(label,sub,fn,main=false)=>{const b=button(actions,'',fn);if(main)b.className='v89-main-action';el('strong',label,b);el('span',sub,b);return b;};
- quick('Séances du jour','Présences, binômes et décomptes',()=>v89OpenToday(s),true);
- quick('Séances à régulariser','Reprendre un entraînement passé',()=>v89OpenReview(s));
- quick('Règlements','Saisies et corrections',()=>{current=v87FinanceModule;return render()});
- quick('Fiches élèves','Chiens, forfaits et certificats',()=>{current=modules[1];return render()});
- quick('Réception GPX','Importer et affecter les pistes',()=>{current='Réception GPX';return render()});
- if(v81CanManage(s))quick('Inscriptions à traiter','Valider les nouveaux dossiers et les accès',()=>{current='Inscriptions en attente';return render()});
+ v836Hero(panel,s);v836Workbench(panel,s,g);
  const cards=el('div',null,panel);cards.className='v89-workspace';
  const upcoming=el('section',null,cards);upcoming.className='card';el('h3','Aujourd’hui',upcoming);const todayBox=el('div',null,upcoming);el('p','Chargement…',todayBox);
  const todo=el('section',null,cards);todo.className='card';el('h3','Présences à vérifier',todo);const todoBox=el('div',null,todo);el('p','Chargement…',todoBox);void v835Preparation(panel,s,g);

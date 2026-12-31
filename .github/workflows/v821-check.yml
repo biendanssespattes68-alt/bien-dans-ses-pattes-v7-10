@@ -27,6 +27,8 @@ jobs:
           node tests/v834_dossier_actions_test.cjs
           node --check prepared-v835.js
           node tests/v835_preparation_test.cjs
+          node --check workbench-v836.js
+          node tests/v836_workbench_test.cjs
           node --check gpx-archive-v828.js
           node tests/v828_archive_test.cjs
           node tests/v815_core_test.cjs

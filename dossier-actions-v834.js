@@ -174,17 +174,13 @@ async function v834PassEditor(parent,ctx,c,existing){
 }
 function v834Tools(parent,ctx,c,sections){
  if(!v834CanEdit(ctx,c))return;
- const bar=el('section',null,parent);parent.insertBefore(bar,sections.identity.section.parentElement);bar.className='v834-tools card';el('h3','Gestion quotidienne',bar);
- const links=el('div',null,bar);links.className='v834-links';
- for(const [label,block] of [['Chiens',sections.dogs],['Inscriptions / séances',sections.upcoming],['Forfaits',sections.packs],['Règlements',sections.payments],['Coordonnées',sections.identity]])if(block){
-  button(links,label,()=>{if(ctx.live())block.section.scrollIntoView({behavior:'smooth',block:'start'});});
- }
- const alerts=el('p','',bar);alerts.setAttribute('role','status');alerts.hidden=true;
+ const bar=el('section',null,parent);parent.insertBefore(bar,sections.identity.section.parentElement);bar.className='v836-dossier-alert';bar.hidden=true;
+ const alerts=el('p','',bar);alerts.setAttribute('role','status');
  return {update(dogs,appointments){
   if(!ctx.live())return;const notes=[];
   if(Array.isArray(dogs)&&!dogs.some(d=>d.active))notes.push('Aucun chien actif');
   if(appointments){const n=appointments.upcoming.filter(x=>x.session?.source!=='pedagogy_v825'&&!x.p.dog_id).length;if(n)notes.push(n+' inscription(s) sans chien associé');}
-  alerts.textContent=notes.join(' · ');alerts.hidden=!notes.length;
+  alerts.textContent=notes.join(' · ');bar.hidden=!notes.length;
  }};
 }
 
