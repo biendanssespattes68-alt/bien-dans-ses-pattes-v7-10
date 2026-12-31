@@ -46,6 +46,32 @@ const root=path.resolve(__dirname,'..'),origin='http://localhost:8829',token='00
   await page.getByText('M’inscrire avec Camille').click();assert.equal(await page.locator('#module-stage select').inputValue(),'00000000-0000-4000-8000-000000000004');
   await page.getByRole('button',{name:'Envoyer ma demande'}).click();await page.waitForFunction(()=>stageWrites.length===1);
   assert.equal(await page.evaluate(()=>stageWrites[0].path),'rpc/stage_pupil_signup_v829');
+  await page.evaluate(async()=>{
+    const main=$('module-stage');main.replaceChildren();stageWrites.length=0;
+    const past={id:tokenFixture(),space_id:stageSpace.id,title:'Stage passé fictif',start_at:'2020-05-14T06:00:00Z',end_at:'2020-05-17T16:00:00Z',location:'Terrain fictif',capacity:6,published:false};
+    function tokenFixture(){return '00000000-0000-4000-8000-000000000001';}
+    const client='00000000-0000-4000-8000-000000000003',entry={id:'00000000-0000-4000-8000-000000000004',stage_id:past.id,client_id:client,firstname:'Camille',lastname:'Exemple',dog_name:'',email:'camille@example.invalid',status:'present',participant_source:'manual_pupil'};
+    window.v743Paged=async(table)=>table==='stages_v829'?[past]:table==='stage_participants_v829'?[entry]:table==='clients'?[{id:client,firstname:'Camille',lastname:'Exemple',email:'camille@example.invalid'}]:[];
+    window.api=async(path,method,body)=>{if(path.startsWith('report_signature_assets_v827?'))return [{id:'00000000-0000-4000-8000-000000000008',created_at:'2020-06-01T08:00:00Z'}];stageWrites.push({path,body});return true};
+    await v829Stages(main,stageSpace,1);
+  });
+  assert.equal(await page.getByRole('button',{name:'Publier et ouvrir les inscriptions'}).count(),0);
+  await page.getByText('Créer un stage',{exact:true}).click();
+  await page.getByLabel('Intitulé',{exact:true}).first().fill('Stage passé bis');
+  await page.getByLabel('Début (heure locale)').fill('2020-05-14T08:00');
+  await page.getByLabel('Fin (heure locale)').fill('2020-05-17T18:00');
+  await page.getByLabel('Lieu réel du stage').fill('Terrain fictif');
+  await page.getByRole('button',{name:'Créer le brouillon'}).click();
+  await page.waitForFunction(()=>stageWrites.some(x=>x.path==='stages_v829'));
+  await page.getByText('Ajouter un participant au stage passé',{exact:true}).click();
+  await page.getByLabel('Type de participant').selectOption('manual_self');
+  await page.getByLabel('Je confirme sa participation réelle à ce stage').check();
+  await page.getByRole('button',{name:'Enregistrer la présence'}).click();
+  await page.waitForFunction(()=>stageWrites.some(x=>x.path==='rpc/stage_manual_add_v830'&&x.body.p_source==='manual_self'));
+  await page.getByText('Signer le certificat de participation seul',{exact:true}).click();
+  await page.getByLabel('Je confirme et signe cette attestation de présence').check();
+  await page.getByRole('button',{name:'Signer le certificat',exact:true}).click();
+  await page.waitForFunction(()=>stageWrites.some(x=>x.path==='rpc/stage_certificate_sign_v830'&&!('p_assessment' in x.body)));
   await page.evaluate(()=>{const main=$('module-stage');main.replaceChildren();v829Network(main,stageSpace);});
   assert.ok(await page.getByText('Morgane Verschoren · Antoine Vanderlinden').isVisible());
   assert.ok(await page.getByText('Audrey Morato').isVisible());
