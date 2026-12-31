@@ -1,0 +1,36 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const { PGlite }=require('@electric-sql/pglite');
+(async()=>{
+ const db=new PGlite();
+ await db.exec(`
+ create role anon; create role authenticated;
+ create schema auth;
+ create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+ create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,deleted_at timestamptz,banned_until timestamptz,is_anonymous boolean not null default false);
+ create table persons(id uuid primary key default gen_random_uuid());
+ create table spaces(id uuid primary key,slug text);
+ create table space_memberships(space_id uuid,user_id uuid,role text,active boolean,unique(space_id,user_id));
+ create table clients(id uuid primary key,space_id uuid,person_id uuid,user_id uuid,email text,active boolean default true,archived_at timestamptz,access_disabled_by_archive boolean default false,private_notes text,reservio_id text,updated_at timestamptz);
+ create table inscription_requests(integrated_client_id uuid,statut text,consentement_rgpd boolean,validated_by uuid,date_validation timestamptz,structure text,email text);
+ create function prepare_client_account(p_client_id uuid) returns jsonb language plpgsql as $$ begin if auth.uid() <> 'fd861b25-c47e-444a-adc3-4785d6c41d0b' then raise exception 'non autorisé';end if;return '{"status":"invitation_required"}'::jsonb;end $$;
+ insert into auth.users(id,email,email_confirmed_at) values ('fd861b25-c47e-444a-adc3-4785d6c41d0b','owner@example.com',now()),('00000000-0000-4000-8000-000000000001','student@example.com',null),('00000000-0000-4000-8000-000000000002','outsider@example.com',now());
+ insert into persons values ('00000000-0000-4000-8000-000000000003');
+ insert into spaces values ('00000000-0000-4000-8000-000000000004','bdsp');
+ insert into space_memberships values ('00000000-0000-4000-8000-000000000004','fd861b25-c47e-444a-adc3-4785d6c41d0b','admin',true);
+ insert into clients(id,space_id,person_id,email,private_notes) values ('00000000-0000-4000-8000-000000000005','00000000-0000-4000-8000-000000000004','00000000-0000-4000-8000-000000000003','student@example.com','original');
+ insert into inscription_requests values ('00000000-0000-4000-8000-000000000005','approved',true,'fd861b25-c47e-444a-adc3-4785d6c41d0b',now(),'BDSP','student@example.com');
+ `);
+ await db.exec(fs.readFileSync('database/v829_access_intents.sql','utf8'));
+ await db.exec('create trigger protect_client before update on clients for each row execute function protect_client_identity()');
+ const id=i=>'00000000-0000-4000-8000-00000000000'+i, as=u=>db.query("select set_config('request.jwt.claim.sub',$1,false)",[u]),claim=async()=> (await db.query('select claim_access_v829() n')).rows[0].n;
+ await as(id(1)); assert.equal(await claim(),0);
+ await as('fd861b25-c47e-444a-adc3-4785d6c41d0b'); assert.equal((await db.query('select record_access_intent_v829($1) ok',[id(5)])).rows[0].ok,true);
+ await as(id(2));assert.equal(await claim(),0);
+ await as(id(1));assert.equal(await claim(),0);
+ await db.query('update auth.users set email_confirmed_at=now() where id=$1',[id(1)]);
+ assert.equal(await claim(),1);assert.equal(await claim(),0);
+ assert.equal((await db.query('select user_id from clients')).rows[0].user_id,id(1));
+ await assert.rejects(db.query("update clients set private_notes='tampered'"),/administrateur/);
+ console.log('PASS: explicit intent, confirmed email, outsider denied, idempotent and existing identity guard.');
+ await db.close();
+})().catch(e=>{console.error(e);process.exitCode=1;});

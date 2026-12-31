@@ -3,9 +3,9 @@
 // No new authorization is implied by a navigation entry.
 const v822NavGroups=[
  ['Quotidien',['Tableau de bord','Agenda','Mode terrain','Réception GPX','Clients et chiens']],
- ['Élèves et accès',['Inscriptions en attente','Comptes élèves','Suivi pédagogique','Formations et examens','Registre des certificats']],
+ ['Élèves et accès',['Inscriptions en attente','Comptes élèves','Suivi pédagogique','Formations et examens','Stages','Registre des certificats']],
  ['Gestion',['Forfaits et paiements','Bilan financier','🎁 Bons cadeaux','Statistiques']],
- ['Formation et ressources',['Mes pistes personnelles','Mes formations','Référentiels AMI','Documents']],
+ ['Formation et ressources',['Mes pistes personnelles','Mes formations','Référentiels AMI','Réseau AMI','Documents']],
  ['Structure',['Organigramme','Communication','Galerie','Paramètres']]
 ];
 function v822Grouped(items){
