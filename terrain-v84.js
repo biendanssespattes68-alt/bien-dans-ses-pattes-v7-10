@@ -24,13 +24,13 @@ let v84Selection=null;
 function v84Reset(){v84Selection=null;}
 function v84OpenTerrain(s,r){if(!v84CanUse(s))return;v84Selection=r?{user:session.user.id,space:s.id,day:v84Day(r.start_at),id:r.id}:null;current=v84FieldModule;return render();}
 function v84DashboardLink(grid,s){if(!v84CanUse(s))return;const b=button(grid,'',()=>v84OpenTerrain(s));b.className='card v8-stat v81-dashboard-link v84-dashboard';el('strong','Mode terrain',b);el('span','Présences, forfaits et pistes',b);}
-const v84SessionFields='id,space_id,title,activity,status,start_at,end_at,location,meeting_instructions,capacity';
+const v84SessionFields='id,space_id,title,activity,status,start_at,end_at,location,meeting_instructions,capacity,source';
 const v84ParticipantFields='id,space_id,session_id,client_id,dog_id,package_id,gift_voucher_id,status,session_deducted,calendar_managed';
 async function v84LoadDetail(s,id){
  if(!v84CanUse(s))throw Error('Accès non autorisé.');
  const scope='space_id=eq.'+v743Id(s.id),sid=v743Id(id);
  const [rs,ps]=await Promise.all([v743Paged('sessions',scope+'&id=eq.'+sid+'&select='+v84SessionFields),v743Paged('session_participants',scope+'&session_id=eq.'+sid+'&select='+v84ParticipantFields)]);
- const r=rs.find(x=>x.id===id&&x.space_id===s.id);if(!r)throw Error('Séance introuvable.');
+ const r=rs.find(x=>x.id===id&&x.space_id===s.id);if(!r||r.source==='pedagogy_v825')throw Error('Séance introuvable.');
  let participants=ps.filter(x=>x.space_id===s.id&&x.session_id===id);
  if(typeof v810AttachReviews==='function')participants=await v810AttachReviews(s,participants);
  const ids=participants.map(x=>x.client_id);
@@ -84,7 +84,7 @@ async function v84Terrain(c,s,g){
   const from=state.past?v84Shift(today,-29):state.day||today,to=state.past?today:state.day||v84Shift(today,6);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(from))throw Error('Date invalide.');
   const scope='space_id=eq.'+v743Id(s.id),lo=v84Shift(from,-1)+'T00:00:00Z',hi=v84Shift(to,2)+'T00:00:00Z';
-  let sessions=(await v743Paged('sessions',scope+'&start_at=gte.'+lo+'&start_at=lt.'+hi+'&select='+v84SessionFields,'start_at.asc,id.asc')).filter(r=>r.space_id===s.id&&v84Day(r.start_at)>=from&&v84Day(r.start_at)<=to);
+  let sessions=(await v743Paged('sessions',scope+'&start_at=gte.'+lo+'&start_at=lt.'+hi+'&select='+v84SessionFields,'start_at.asc,id.asc')).filter(r=>r.source!=='pedagogy_v825'&&r.space_id===s.id&&v84Day(r.start_at)>=from&&v84Day(r.start_at)<=to);
   if(!live()||mine!==seq)return;
   let ps=(await v743Batch('session_participants','session_id',sessions.map(x=>x.id),'id,space_id,session_id,client_id,status,dog_id,session_deducted,gift_voucher_id,package_id',scope)).filter(x=>x.space_id===s.id);
   if(typeof v810AttachReviews==='function')ps=await v810AttachReviews(s,ps);

@@ -15,7 +15,7 @@ function v815TrailData(d,dog,loc){
  if(!dog||dog.length>80||/[\x00-\x1f\x7f]/.test(dog)||loc.length>240)throw Error('Choisis ton chien et vérifie le lieu.');
  if(!d.training_date||!/^\d{4}-\d{2}-\d{2}$/.test(d.training_date)||!Number.isInteger(d.trail_number)||d.trail_number<1||['distance_meters','duration_seconds','trail_age_minutes'].some(k=>d[k]!=null&&(!Number.isInteger(d[k])||d[k]<0)))throw Error('Vérifie la date, le numéro et les mesures de la piste.');
  // Pick only known user-editable fields, never client/participant/owner IDs.
- return {...Object.fromEntries(trainingFields.map(([k])=>[k,d[k]??null])),dog_name:dog,location:loc||null};
+ return {...Object.fromEntries(trainingFields.filter(([k])=>Object.hasOwn(d,k)).map(([k])=>[k,d[k]??null])),dog_name:dog,location:loc||null};
 }
 async function v815TrailSave(s,row,d,gp,live){
  if(!v815TrailCanUse(s)||!live())throw Error('Contexte non autorisé.');
@@ -49,7 +49,7 @@ async function v815TrailLibrary(c,s,g){
   const own=select(form,'Mon propre binôme',[['','Choisir mon chien'],...names.map(n=>[n,'Stéphane · '+n]),['__other__','Autre chien']]);own.value=row.dog_name||initialDog||'';
   const custom=field(form,'Nom de l’autre chien');custom.maxLength=80;custom.parentElement.hidden=true;own.onchange=()=>{custom.parentElement.hidden=own.value!=='__other__';};
   const loc=field(form,'Lieu de la piste',row.location||'');loc.maxLength=240;
-  const get=formFields(form,trainingFields,{training_date:v82ParisToday(),trail_number:1,...row});
+  const get=v825Form(form,trainingFields.filter(x=>x[0]!=='location'),{training_date:v82ParisToday(),trail_number:1,...row});get.inputs.location=loc;
   const editorLive=()=>live()&&form.isConnected;
   const gp=gpxPanel(form,get.inputs,s,row,{personal:true,live:editorLive});
   button(form,'Enregistrer ma piste',async()=>{const d=v815TrailData(get(),own.value==='__other__'?custom.value:own.value,loc.value);const saved=await v815TrailSave(s,row,d,gp,editorLive);if(editorLive()){await render();notice(saved.inboxCleanupErrors.length?'Piste personnelle enregistrée. Certains GPX restent en réception : '+saved.inboxCleanupErrors.join(' ; '):'Piste personnelle enregistrée. Aucun forfait ni présence modifié.');}});
