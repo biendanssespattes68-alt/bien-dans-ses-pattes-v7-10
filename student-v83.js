@@ -177,6 +177,7 @@ async function v83RenderHome(parent,s,profiles,g){
   ['appointments','Prochaines séances','Mes rendez-vous',(r,b)=>v83RenderAppointments(r,b,live)],
   ...(s.slug==='bdsp'?[['packages','Forfaits et historique','Mes forfaits',(r,b)=>v742RenderPackages(b,s,r)]]:[]),
   ['certificates','Certificats et examens','Mes certificats',(r,b)=>v83RenderCertificates(r,b,s,live)],
+  ...(s.slug==='bdsp'?[['stageCertificates','Certificats de stage',null,(r,b)=>v831RenderStageCertificates(b,s,r,live)]]:[]),
   ['training','Ma progression','Mon suivi pédagogique',v83RenderTraining],
  ];
  const work=[v83RenderTeam(hero,s,own,ids,g,live)];
@@ -184,6 +185,7 @@ async function v83RenderHome(parent,s,profiles,g){
   const {body}=v83Section(grid,title,route,live);
   body.classList.add('v83-'+kind);
   work.push(v83LoadSection(body,async()=>{
+   if(kind==='stageCertificates')return v831LoadStageCertificates(s,[...ids],live);
    const args=['certificates','training'].includes(kind)?{p_space_id:s.id}:{};
    const rows=await api('rpc/'+v83RpcOptions[kind],'POST',args);
    return v83ScopedRows(rows,kind,s,ids);

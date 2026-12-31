@@ -161,3 +161,48 @@ async function v829Stages(c,s,g,own=null){
  }
  notice('Stages actualisés.');
 }
+
+// V8.31 — the same immutable stage documents, linked by the existing pupil
+// identity, in the private pupil home, certificate list and admin dossier.
+const v831StageMetadata='id,participant_id,stage_id,space_id,stage_title,stage_start,stage_end,stage_location,participant_name,dog_name,signed_at,document_kind';
+async function v831LoadStageCertificates(s,clientIds,live){
+ if(s.slug!=='bdsp')return [];
+ if(!v743ValidId(s.id)||!['admin','client'].includes(s.role)||!live())throw Error('Contexte non autorisé.');
+ const ids=new Set(clientIds.filter(v743ValidId));if(!ids.size)return [];
+ const scope='space_id=eq.'+v743Id(s.id);
+ const participants=await v743Batch('stage_participants_v829','client_id',[...ids],'id,stage_id,space_id,client_id,status',scope);
+ if(!live())return [];
+ const entries=new Map(participants.filter(p=>p.space_id===s.id&&ids.has(p.client_id)&&v743ValidId(p.id)&&v743ValidId(p.stage_id)&&p.status==='present').map(p=>[p.id,p]));
+ if(!entries.size)return [];
+ const documents=await v743Batch('stage_documents_v829','participant_id',[...entries.keys()],v831StageMetadata,scope);
+ if(!live())return [];
+ const valid=documents.filter(d=>d.space_id===s.id&&v743ValidId(d.id)&&entries.get(d.participant_id)?.stage_id===d.stage_id&&Number.isFinite(Date.parse(d.signed_at))&&['certificat','bilan_certificat'].includes(d.document_kind));
+ const latest=v829LatestDocs([...valid]),reports=v829LatestDocs(valid.filter(d=>d.document_kind==='bilan_certificat'));
+ return [...latest.values()].sort((a,b)=>Date.parse(b.stage_end)-Date.parse(a.stage_end)||Date.parse(b.signed_at)-Date.parse(a.signed_at)).map(certificate=>({certificate,report:reports.get(certificate.participant_id)||null}));
+}
+async function v831OpenStageDoc(s,doc,cert,live){
+ if(!live()||!v743ValidId(s.id)||doc.space_id!==s.id||![doc.id,doc.participant_id,doc.stage_id].every(v743ValidId)||(!cert&&doc.document_kind!=='bilan_certificat'))throw Error('Document indisponible.');
+ const w=window.open('','_blank');if(!w)throw Error('Autorise les fenêtres contextuelles pour imprimer.');w.opener=null;w.document.body.textContent='Préparation du document signé…';
+ try{
+  const result=await api('stage_documents_v829?space_id=eq.'+s.id+'&id=eq.'+doc.id+'&participant_id=eq.'+doc.participant_id+'&stage_id=eq.'+doc.stage_id+'&select='+v829DocFields);
+  if(!live()||!Array.isArray(result)||result.length!==1)throw Error('Document indisponible.');
+  const d=result[0];
+  if(d.id!==doc.id||d.participant_id!==doc.participant_id||d.stage_id!==doc.stage_id||d.space_id!==s.id||d.document_kind!==doc.document_kind||d.signed_at!==doc.signed_at)throw Error('Document indisponible.');
+  await v829StagePrint([d],cert,w);
+ }catch(e){if(!w.closed)w.close();throw e;}
+}
+function v831RenderStageCertificates(parent,s,records,live){
+ if(!records.length){el('p','Aucun certificat de stage signé pour le moment.',parent);return;}
+ for(const {certificate:d,report} of records){
+  const row=el('article',null,parent);row.className='v83-cert-row';
+  const head=el('div',null,row);head.className='v83-cert-head';
+  el('strong',d.stage_title,head);const badge=el('span','Attestation de participation',head);badge.className='v742-status';badge.dataset.state='valid';
+  el('p',[d.participant_name,d.dog_name?'Avec '+d.dog_name:''].filter(Boolean).join(' · '),row);
+  el('p',v829StageDate(d.stage_start)+' — '+v829StageDate(d.stage_end),row);
+  if(d.stage_location)el('p',d.stage_location,row);
+  el('p','Certificat signé le '+v829StageDate(d.signed_at),row).className='v742-caption';
+  const actions=el('div',null,row);actions.className='v83-doc-actions';
+  button(actions,'Imprimer / enregistrer le certificat en PDF',()=>{if(live())return v831OpenStageDoc(s,d,true,live);});
+  if(report)button(actions,'Imprimer / enregistrer le bilan signé en PDF',()=>{if(live())return v831OpenStageDoc(s,report,false,live);});
+ }
+}
