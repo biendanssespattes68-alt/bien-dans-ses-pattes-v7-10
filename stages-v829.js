@@ -45,7 +45,7 @@ async function v829Stages(c,s,g,own=null){
  const admin=v81CanManage(s)&&s.slug==='bdsp',pupil=s.role==='client'&&s.slug==='bdsp'&&Array.isArray(own);
  if(!admin&&!pupil)throw Error('Accès non autorisé.');
  const uid=session.user.id,live=()=>g===generation&&session?.user?.id===uid&&$('space').value===s.slug&&c.isConnected;
- const scope='space_id=eq.'+v743Id(s.id),list=el('div',null,c);
+ const scope='space_id=eq.'+v743Id(s.id);
  if(admin){
   const creation=el('details',null,c);creation.className='card';el('summary','Créer un stage',creation);
   const title=field(creation,'Intitulé'),start=field(creation,'Début (heure locale)','','datetime-local'),end=field(creation,'Fin (heure locale)','','datetime-local'),loc=field(creation,'Lieu réel du stage'),capacity=field(creation,'Nombre de places','8','number');
@@ -56,12 +56,13 @@ async function v829Stages(c,s,g,own=null){
    if(live())await render();
   });
  }
+ const list=el('div',null,c);
  let dogs=[];if(pupil){dogs=(await api('rpc/get_my_dogs','POST',{})).filter(d=>own.some(o=>o.client_id===d.client_id)&&d.active!==false);}
  const [stages,entries,docs]=await Promise.all([
-  v743Paged('stages_v829',scope+'&select='+v829StageFields+'&order=start_at.desc'),
-  v743Paged('stage_participants_v829',scope+'&select='+v829EntryFields+'&order=created_at.asc'),
+  v743Paged('stages_v829',scope+'&select='+v829StageFields,'start_at.desc,id.asc'),
+  v743Paged('stage_participants_v829',scope+'&select='+v829EntryFields,'created_at.asc,id.asc'),
   // Load metadata first; large signatures are only loaded for the act of printing.
-  v743Paged('stage_documents_v829',scope+'&select=id,participant_id,stage_id,space_id,signed_at,stage_title,participant_name&order=signed_at.desc')
+  v743Paged('stage_documents_v829',scope+'&select=id,participant_id,stage_id,space_id,signed_at,stage_title,participant_name','signed_at.desc,id.asc')
  ]);
  if(!live())return;
  async function open(ids,cert){
