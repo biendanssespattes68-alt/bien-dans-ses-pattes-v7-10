@@ -41,7 +41,7 @@ const ctx=vm.createContext({el,button,field,select,window:{scrollTo(){}},session
  if(name==='get_profile_photo_targets_v8')return [{kind:'person',target_id:personId,display_name:'Alice',photo_path:'persons/'+personId+'/photo.jpg'},{kind:'dog',target_id:dog,display_name:'Flair',photo_path:'dogs/'+dog+'/photo.jpg'},{kind:'dog',target_id:foreignDog,display_name:'Interdit',photo_path:'dogs/'+foreignDog+'/photo.jpg'}];
  return rows[name]||[];
 },fakePhoto:async(target,path)=>{reads.push({target:target.target_id,path});return{type:'image/jpeg'}},fakeDownload:async(s,row,openPdf)=>{downloads.push({space:s.id,id:row.certification_id,openPdf})},fakeEditor:(parent,s,clientId,g)=>{editors.push({space:s.id,clientId,g})}});
-for(const file of ['student-v742.js','signature-v8.js','progression-v82.js','student-v83.js'])vm.runInContext(fs.readFileSync(file,'utf8'),ctx);
+for(const file of ['student-v742.js','signature-v8.js','progression-v82.js','student-v83.js','trails-v824.js'])vm.runInContext(fs.readFileSync(file,'utf8'),ctx);
 vm.runInContext('v8PhotoRequest=fakePhoto;v742Download=fakeDownload;v8PhotoPanel=fakeEditor',ctx);
 const renderHome=()=>vm.runInContext('v83RenderHome(root,space,profiles,generation)',ctx);
 (async()=>{

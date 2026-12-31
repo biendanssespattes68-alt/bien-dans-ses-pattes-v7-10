@@ -109,7 +109,7 @@ function v83RenderCertificates(rows,body,s,live){
 function v83RenderTraining(rows,body){
  if(!rows.length){el('p','Aucune piste pédagogique enregistrée pour le moment.',body);return;}
  const dogs=new Map(rows.filter(r=>r.dog_id).map(r=>[r.dog_id,r.dog_name||'Chien']));
- v82ProgressPanel(body,rows,[...dogs.entries()]);
+ v82ProgressPanel(body,rows,[...dogs.entries()],v824SharedDetails);
 }
 async function v83RenderTeam(parent,s,profiles,ids,g,live){
  const hero=el('section',null,parent);hero.className='v83-hero';

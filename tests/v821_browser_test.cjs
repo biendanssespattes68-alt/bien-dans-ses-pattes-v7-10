@@ -19,7 +19,7 @@ const xml=(a,b)=>'<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg><t
   if(p==='/auth/v1/logout'){valid=false;return fulfill({});}
   if(p==='/rest/v1/space_memberships')return fulfill([{space_id:space,role:'admin'}]);
   if(p==='/rest/v1/spaces')return fulfill([{id:space,slug:'bdsp',name:'BDSP'}]);
-  if(table==='clients')return fulfill([{id:client,firstname:'Elodie',lastname:'Fictive'}]);
+  if(table==='clients')return fulfill([{id:client,firstname:'Élodie',lastname:'Fictive'}]);
   if(table==='dogs')return fulfill([{id:dog,client_id:client,name:'Luna'}]);
   if(table==='sessions')return fulfill([{id:session,title:'Séance fictive',start_at:date+'T09:00:00Z',end_at:date+'T12:00:00Z',location:'Fixture'}]);
   if(table==='session_participants')return fulfill([{id:participant,client_id:client,dog_id:dog,session_id:session,status:'present'}]);
@@ -46,11 +46,29 @@ const xml=(a,b)=>'<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg><t
  await page.locator('#nav').getByRole('button',{name:/Réception GPX/}).click();await page.getByRole('button',{name:/Activer le partage automatique/}).waitFor();
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:/Activer le partage automatique/}).click();await page.getByRole('button',{name:/Désactiver le partage automatique/}).waitFor();
  // Actual CacheStorage share staging, with both tracks delivered by the share target.
- await page.evaluate(async rows=>{const cache=await caches.open('gpx-inbox-v1');for(const [name,body] of rows)await cache.put(new Request(location.origin+'/gpx-inbox/'+encodeURIComponent(name)),new Response(body,{headers:{'X-GPX-Name':encodeURIComponent(name)}}));},[['Elodie_et_Luna_30_12_2026_11_00_runner.gpx',xml('10:00:00','10:02:00')],['Elodie_et_Luna_30_12_2026_11_03_dog.gpx',xml('10:03:00','10:05:00')]]);
+ await page.evaluate(async rows=>{const cache=await caches.open('gpx-inbox-v1');for(const [name,body] of rows)await cache.put(new Request(location.origin+'/gpx-inbox/'+encodeURIComponent(name)),new Response(body,{headers:{'X-GPX-Name':encodeURIComponent(name)}}));},[['_lodie_et_Luna_30_12_2026_11_00_runner.gpx',xml('10:00:00','10:02:00')],['_lodie_et_Luna_30_12_2026_11_03_dog.gpx',xml('10:03:00','10:05:00')]]);
  await page.goto(origin+'/?gpx=ok');await page.getByText('Aucun fichier en attente dans cette structure.',{exact:true}).waitFor();assert.equal(database.records.length,1);assert.equal(database.inbox.length,0);assert.equal(database.objects.size,2);
  assert.equal(await page.locator('input[type=password]').count(),0);
  await page.reload();await page.locator('#mobile-nav').getByRole('button',{name:'Menu'}).waitFor();
- const pc=await browser.newContext({viewport:{width:1280,height:800}});await pc.route('**/*',route);const desktop=await pc.newPage();await desktop.goto(origin);await desktop.locator('input[type=email]').fill('fiction@example.invalid');await desktop.locator('input[type=password]').fill('fiction');await desktop.getByRole('button',{name:'Se connecter'}).click();await desktop.locator('#nav').getByRole('button',{name:'Suivi pédagogique',exact:true}).click();await desktop.locator('#content .card strong').filter({hasText:/Elodie Fictive · Luna/}).first().waitFor();
+ const pc=await browser.newContext({viewport:{width:1280,height:800}});await pc.route('**/*',route);const desktop=await pc.newPage();await desktop.goto(origin);await desktop.locator('input[type=email]').fill('fiction@example.invalid');await desktop.locator('input[type=password]').fill('fiction');await desktop.getByRole('button',{name:'Se connecter'}).click();await desktop.locator('#nav').getByRole('button',{name:'Suivi pédagogique',exact:true}).click();await desktop.locator('#content .card strong').filter({hasText:/Élodie Fictive · Luna/}).first().waitFor();
+ // PC drop into the archive workflow; resubmission must not create another record.
+ await desktop.locator('#nav').getByRole('button',{name:/Réception GPX/}).click();
+ await desktop.locator('.v824-drop').waitFor();
+ const drop=await desktop.evaluateHandle(rows=>{const d=new DataTransfer();for(const [name,body] of rows)d.items.add(new File([body],name,{type:'application/gpx+xml'}));return d;},[['_lodie_et_Luna_30_12_2026_11_00_runner.gpx',xml('10:00:00','10:02:00')],['_lodie_et_Luna_30_12_2026_11_03_dog.gpx',xml('10:03:00','10:05:00')]]);
+ await desktop.locator('.v824-drop').dispatchEvent('drop',{dataTransfer:drop});
+ await desktop.getByText('2 fichier(s) sélectionné(s).',{exact:true}).waitFor();
+ await desktop.getByRole('button',{name:'Importer et sauvegarder en ligne'}).click();
+ await desktop.getByText('2 fichier(s) sauvegardé(s) en attente',{exact:true}).waitFor();
+ desktop.once('dialog',d=>d.accept());await desktop.getByRole('button',{name:'Analyser et affecter les paires reconnues'}).click();
+ await desktop.getByText('Aucun fichier en attente dans cette structure.',{exact:true}).waitFor();
+ assert.equal(database.records.length,1);assert.equal(database.objects.size,2);
+ // A manual import must use the date carried by the GPX, not today's date.
+ await desktop.getByRole('button',{name:'Créer une nouvelle fiche pédagogique'}).click();
+ await desktop.getByRole('heading',{name:'Nouvelle piste'}).waitFor();
+ await desktop.getByLabel('GPX binôme (rouge)').setInputFiles({name:'nouveau_dog.gpx',mimeType:'application/gpx+xml',buffer:Buffer.from(xml('11:03:00','11:05:00'))});
+ await desktop.waitForFunction(()=>[...document.querySelectorAll('input[type=date]')].some(x=>x.value==='2026-12-30'));
+ assert.equal(await desktop.getByLabel('Date',{exact:true}).inputValue(),'2026-12-30');
+ await desktop.getByRole('button',{name:'Annuler',exact:true}).click();
  await page.locator('#mobile-nav').getByRole('button',{name:'Menu'}).click();await page.locator('#mobile-actions').getByRole('button',{name:'Déconnexion'}).click();await page.locator('input[type=password]').waitFor();assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('bdsp:v821:session:'))),false);
  assert.equal(writes.length,1);assert.deepEqual(failures,[]);await pc.close();await context.close();console.log('PASS : mobile share, persisted session, auto assignment, desktop pedagogical history, logout.');
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
