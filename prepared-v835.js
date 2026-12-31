@@ -5,7 +5,7 @@ let v835DirectoryState=null;
 function v835ResetDirectory(){v835DirectoryState=null;}
 function v835DiscardDirectory(s,m){
  const d=v835DirectoryState;
- if(d&&(m!==modules[1]||d.space!==s?.id||d.user!==session?.user?.id||d.epoch!==v821Epoch))v835ResetDirectory();
+ if(d&&(m!==modules[1]||s?.role!=='admin'||d.space!==s?.id||d.user!==session?.user?.id||d.epoch!==v821Epoch))v835ResetDirectory();
 }
 function v835Directory(s){
  v835DiscardDirectory(s,modules[1]);
@@ -83,9 +83,9 @@ function v835PaintPreparation(parent,s,rows,live){
  if(!rows.length){el('p','Aucune séance interne prévue dans les sept prochains jours.',parent);return;}
  if(!alerts.length){el('p','Aucun chien non associé ou dossier incohérent signalé dans les prochaines séances.',parent);return;}
  v743List(parent,alerts,(list,x)=>{
-  const item=v743Item(list,x.r.title||'Séance',x.capacity===null?x.booked+' inscrit(s)':x.booked+' / '+x.capacity+' places',x.over?'inactive':null);
-  v743Line(item,'Date / heure',v742Timestamp(x.r.start_at));v743Line(item,'Lieu',x.r.location);
-  if(x.review)el('p','Synchronisation agenda à vérifier.',item).className='v835-dog-missing';
+  const item=v743Item(list,x.r.title||'Séance',x.booked+' inscription(s) interne(s)',x.over?'inactive':null);
+  v743Line(item,'Date / heure',v742Timestamp(x.r.start_at));v743Line(item,'Lieu',x.r.location);if(x.capacity!==null)v743Line(item,'Capacité de la séance',x.capacity+' place(s)');
+  if(x.review){el('p','Synchronisation agenda à vérifier : les inscriptions internes ne représentent pas nécessairement les places réservées.',item).className='v835-dog-missing';if(x.r.calendar_sync_error)el('p',x.r.calendar_sync_error,item).className='v742-caption';}
   if(x.over)el('p','Capacité dépassée : vérifier les inscriptions.',item).className='v835-dog-missing';
   for(const {p,c,reason} of x.issues){
    const row=el('div',null,item);row.className='v835-prep-row';
