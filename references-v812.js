@@ -9,7 +9,7 @@ const v812Slots=[
 ];
 const v812Chunk=262144,v812Max=20971520;
 // Additional validated keys are backed by the private V8.15 catalogue.
-const v812ValidKey=key=>typeof key==='string'&&(v812Slots.some(x=>x[0]===key)||/^course_(instructeur|traceur|educateur)_[0-9a-f]{32}$/.test(key));
+const v812ValidKey=key=>typeof key==='string'&&(v812Slots.some(x=>x[0]===key)||/^course_(instructeur|certifiant|traceur|educateur)_[0-9a-f]{32}$/.test(key));
 const v812CanUse=s=>s?.slug==='bdsp'&&v81CanManage(s);
 const v812VersionFields='id,space_id,doc_key,file_name,size_bytes,sha256,chunk_count,published,published_at';
 function v812ValidRow(r,s,key,published=true){

@@ -4,16 +4,18 @@
 // source URLs and PDF bytes are not bundled in the public frontend.
 const v815Module='Mes formations';
 const v815Courses=[
- ['instructeur','Instructeur mantrailing ludique','https://www.bien-dans-ses-pattes.com/centre-de-formation/formation-instructeur','https://www.bien-dans-ses-pattes.com/centre-de-formation/programme-p%C3%A9dagogique'],
- ['traceur','Traceur mantrailing','https://www.bien-dans-ses-pattes.com/centre-de-formation/formation-traceur'],
- ['educateur','Éducateur canin','https://www.bien-dans-ses-pattes.com/formation-%C3%A9ducateur-canin']
+ ['instructeur','Formation instructeur mantrailing ludique — BDSP','https://www.bien-dans-ses-pattes.com/centre-de-formation/formation-instructeur','https://www.bien-dans-ses-pattes.com/centre-de-formation/programme-p%C3%A9dagogique'],
+ ['certifiant','Formation instructeur certifiant — AMI',null],
+ ['traceur','Formation traceur mantrailing','https://www.bien-dans-ses-pattes.com/centre-de-formation/formation-traceur'],
+ ['educateur','Formation éducateur canin','https://www.bien-dans-ses-pattes.com/formation-%C3%A9ducateur-canin']
 ];
 const v815CanUse=s=>v812CanUse(s);
 const v815Fields='id,space_id,course,doc_key,title,source_url,created_at,updated_at';
 const v815Course=course=>v815Courses.some(x=>x[0]===course);
+const v826ProgramUrls=new Set(v815Courses.flatMap(x=>x.slice(2)).filter(Boolean));
 function v815Source(value){
  if(typeof value!=='string'||value.length>2000||/[\s\\\x00-\x1f\x7f]/.test(value))return null;
- try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&['www.canva.com','docs.google.com','drive.google.com'].includes(u.hostname)&&u.pathname!=='/'?u.href:null;}catch{return null;}
+ try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&(['www.canva.com','docs.google.com','drive.google.com'].includes(u.hostname)&&u.pathname!=='/'||v826ProgramUrls.has(u.href))?u.href:null;}catch{return null;}
 }
 function v815ValidDoc(d,s){
  return !!d&&d.space_id===s.id&&v743ValidId(d.id)&&v815Course(d.course)&&d.doc_key==='course_'+d.course+'_'+d.id.replaceAll('-','')&&typeof d.title==='string'&&d.title.trim().length>0&&d.title.length<=180&&!/[\x00-\x1f\x7f]/.test(d.title)&&(d.source_url===null||!!v815Source(d.source_url))&&Number.isFinite(Date.parse(d.updated_at));
@@ -21,7 +23,7 @@ function v815ValidDoc(d,s){
 function v815Data(course,title,source){
  if(!v815Course(course))throw Error('Choisis une formation.');
  title=String(title||'').trim();if(!title||title.length>180||/[\x00-\x1f\x7f]/.test(title))throw Error('Renseigne un titre de 180 caractères maximum.');
- source=String(source||'').trim();const link=source?v815Source(source):null;if(source&&!link)throw Error('Lien Canva ou Google Drive/Docs HTTPS nécessaire.');
+ source=String(source||'').trim();const link=source?v815Source(source):null;if(source&&!link)throw Error('Lien Canva, Google Drive/Docs ou programme officiel BDSP nécessaire.');
  return {title,source_url:link};
 }
 async function v815Load(s){
@@ -67,21 +69,25 @@ async function v815Library(c,s,g){
     if(!live()||mine!==serial)return;
     for(let j=0;j<group.length;j++){const rows=sets[j],d=group[j];if(!Array.isArray(rows)||rows.some(r=>!v812ValidRow(r,s,d.doc_key)))throw Error('Historique PDF incohérent.');versions.set(d.doc_key,rows);}
    }
-   status.textContent=docs.length+' document(s) · '+docs.filter(d=>versions.get(d.doc_key).length).length+' PDF original(aux) déposé(s).';
+   const amiRows=await api('ami_reference_versions_v812?space_id=eq.'+v743Id(s.id)+'&doc_key=eq.formation&published=eq.true&select='+v812VersionFields+'&order=published_at.desc,id.desc&limit=5');
+   if(!live()||mine!==serial)return;
+   if(!Array.isArray(amiRows)||amiRows.some(r=>!v812ValidRow(r,s,'formation')))throw Error('Document AMI incohérent.');
+   status.textContent=(docs.length+(amiRows.length?1:0))+' document(s) · '+(docs.filter(d=>versions.get(d.doc_key).length).length+(amiRows.length?1:0))+' PDF disponible(s).';
    for(const [course,label,program,additional] of v815Courses){
     const panel=el('section',null,container);panel.className='v815-course';
     const head=el('div',null,panel);head.className='v815-heading';
     el('h3',label,head);const links=el('div',null,head);links.className='v812-actions';
-    v815Link(links,'Voir le programme public BDSP',program);
+    if(program)v815Link(links,'Voir le programme public BDSP',program);
     if(additional)v815Link(links,'Programme pédagogique détaillé',additional);
-    if(course==='instructeur')button(links,'Référentiel instructeur AMI',()=>v812Open(s));
+    if(course==='certifiant')button(links,'Référentiels AMI',()=>v812Open(s));
     const entries=docs.filter(d=>d.course===course);
     const grid=el('div',null,panel);grid.className='v812-grid';
-    if(!entries.length)el('p','Aucun support privé déposé pour le moment.',grid).className='v742-caption';
+    if(course==='certifiant')card(grid,{title:'Formation instructeur certifiant AMI',doc_key:'formation',source_url:null},amiRows,true);
+    if(!entries.length&&course!=='certifiant')el('p','Aucun support privé déposé pour le moment.',grid).className='v742-caption';
     for(const d of entries)card(grid,d,versions.get(d.doc_key));
     const form=el('details',null,panel);form.className='v815-add';el('summary','Ajouter un document',form);
     const title=el('input',null,el('label','Titre du document',form));title.type='text';title.maxLength=180;title.placeholder='Ex. Livret pédagogique';
-    const link=el('input',null,el('label','Lien de la source Canva / Google Drive (facultatif)',form));link.type='url';link.maxLength=2000;
+    const link=el('input',null,el('label','Lien de la source Canva / Google Drive / BDSP (facultatif)',form));link.type='url';link.maxLength=2000;
     const input=el('input',null,el('label','PDF original (20 Mo maximum)',form));input.type='file';input.accept='application/pdf,.pdf';
     const info=el('p','',form);info.setAttribute('role','status');
     button(form,'Enregistrer le document',async()=>{
@@ -94,12 +100,12 @@ async function v815Library(c,s,g){
    }
   }catch(e){if(live()&&mine===serial){container.replaceChildren();status.textContent='Catalogue indisponible : '+e.message;}}
  }
- function card(parent,d,rows){
+ function card(parent,d,rows,amiSlot=false){
   const r=rows[0],source=v815Source(d.source_url),article=el('article',null,parent);article.className='card v812-card';
   const heading=el('div',null,article);heading.className='v812-head';v743Badge(heading,r?'PDF disponible':source?'Source liée':'PDF à déposer',r?'valid':'inactive');
   el('h4',d.title,article);
   if(r){el('p',r.file_name,article).className='v812-filename';el('p',(r.size_bytes/1048576).toFixed(2).replace('.',',')+' Mo · '+v742Timestamp(r.published_at),article).className='v742-caption';}
-  else el('p',source?'Ouvre la source originale. Importe le PDF pour l’impression et le partage directs.':'Dépôt PDF à terminer.',article).className='v742-caption';
+  else el('p',source?(v826ProgramUrls.has(source)?'Programme publié sur ton site ; le manuel complet peut être ajouté séparément.':'Ouvre la source originale. Importe le PDF pour l’impression et le partage directs.'):'Dépôt PDF à terminer.',article).className='v742-caption';
   const actions=el('div',null,article);actions.className='v812-actions';const info=el('p','',article);info.setAttribute('role','status');const shareBox=el('div',null,article);
   const progress=(a,b)=>progressText(info,'Chargement sécurisé… '+a+'/'+b);
   async function get(row){return v812File(s,row,live,progress);}
@@ -122,14 +128,14 @@ async function v815Library(c,s,g){
    });
   }
   if(r)pdfActions(actions,r);
-  if(source)v815Link(actions,source.includes('www.canva.com/')?'Ouvrir la source Canva':'Ouvrir la source Google',source);
+  if(source)v815Link(actions,v826ProgramUrls.has(source)?'Consulter le programme BDSP':source.includes('www.canva.com/')?'Ouvrir la source Canva':'Ouvrir la source Google',source);
   const deposit=el('details',null,article);el('summary',r?'Déposer une nouvelle version':'Importer le PDF original',deposit);
   const file=el('input',null,el('label','PDF (20 Mo maximum)',deposit));file.type='file';file.accept='application/pdf,.pdf';
   button(deposit,'Enregistrer le PDF',async()=>{const f=file.files?.[0];await checkPDF(f);try{await v812Upload(s,d.doc_key,f,live,(a,b)=>progressText(info,'Dépôt sécurisé… '+a+'/'+b));if(live()){await reload();notice('PDF original enregistré et vérifié.');}}catch(e){progressText(info,'Dépôt non terminé : '+e.message);throw e;}});
-  const edit=el('details',null,article);el('summary','Modifier le titre ou la source',edit);
+  if(!amiSlot){const edit=el('details',null,article);el('summary','Modifier le titre ou la source',edit);
   const title=el('input',null,el('label','Titre',edit));title.value=d.title;title.maxLength=180;
-  const url=el('input',null,el('label','Lien Canva / Google (facultatif)',edit));url.type='url';url.value=source||'';url.maxLength=2000;
-  button(edit,'Enregistrer',async()=>{await v815Save(s,d.course,title.value,url.value,d,live);if(live()){await reload();notice('Document mis à jour.');}});
+  const url=el('input',null,el('label','Lien Canva / Google / BDSP (facultatif)',edit));url.type='url';url.value=source||'';url.maxLength=2000;
+  button(edit,'Enregistrer',async()=>{await v815Save(s,d.course,title.value,url.value,d,live);if(live()){await reload();notice('Document mis à jour.');}});}
   if(rows.length>1){const history=el('details',null,article);el('summary','Versions précédentes (4 dernières)',history);for(const old of rows.slice(1)){el('p',old.file_name+' · '+v742Timestamp(old.published_at),history);const line=el('div',null,history);line.className='v812-actions';pdfActions(line,old);}}
  }
  button(c,'Actualiser les documents',reload);await reload();
