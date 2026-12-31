@@ -172,15 +172,41 @@ async function v834PassEditor(parent,ctx,c,existing){
   if(ctx.live()){await ctx.reopen();notice('Forfait créé. Règlement à enregistrer séparément.');}
  });button(box,'Annuler',()=>box.remove());box.scrollIntoView({block:'nearest'});
 }
+// V8.37: only known and actionable dossier preparation facts, never inferred after a failed load.
+function v837DossierNeeds(ctx,c,dogs,appointments){
+ if(!v834CanEdit(ctx,c))return {needsDog:false,hasDog:false,missing:0};
+ const known=Array.isArray(dogs);
+ const hasDog=known&&dogs.some(d=>d.client_id===c.id&&d.active===true&&v743ValidId(d.id));
+ const missing=Array.isArray(appointments?.upcoming)?appointments.upcoming.filter(x=>x?.p&&x?.session&&v834CanAssociate(ctx,c,x.p,x.session)).length:0;
+ return {needsDog:known&&!hasDog,hasDog,missing};
+}
+function v837FocusSection(block,selector){
+ if(!block?.section?.isConnected)return;
+ const target=selector?block.body.querySelector(selector):null;
+ if(target){target.focus({preventScroll:true});target.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});}
+ else{const heading=block.head.querySelector('h3');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}block.section.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});}
+}
 function v834Tools(parent,ctx,c,sections){
  if(!v834CanEdit(ctx,c))return;
  const bar=el('section',null,parent);parent.insertBefore(bar,sections.identity.section.parentElement);bar.className='v836-dossier-alert';bar.hidden=true;
  const alerts=el('p','',bar);alerts.setAttribute('role','status');
+ const actions=el('div',null,bar);actions.className='v837-dossier-actions';
  return {update(dogs,appointments){
-  if(!ctx.live())return;const notes=[];
-  if(Array.isArray(dogs)&&!dogs.some(d=>d.active))notes.push('Aucun chien actif');
-  if(appointments){const n=appointments.upcoming.filter(x=>x.session?.source!=='pedagogy_v825'&&!x.p.dog_id).length;if(n)notes.push(n+' inscription(s) sans chien associé');}
-  alerts.textContent=notes.join(' · ');bar.hidden=!notes.length;
+  if(!v834CanEdit(ctx,c)||!bar.isConnected)return;
+  const needs=v837DossierNeeds(ctx,c,dogs,appointments),notes=[];
+  if(needs.needsDog)notes.push('Aucun chien actif');
+  if(needs.missing)notes.push(needs.missing+' inscription(s) sans chien associé');
+  alerts.textContent=notes.join(' · ');bar.hidden=!notes.length;actions.replaceChildren();
+  if(needs.needsDog)button(actions,'Ajouter le chien',()=>{
+   if(!v834CanEdit(ctx,c)||!bar.isConnected||!sections.dogs?.body?.isConnected)return;
+   // Reuse an existing form so an accidental second tap does not clear a draft.
+   if(!sections.dogs.body.querySelector('.v834-dog-editor'))v834DogEditor(sections.dogs.body,ctx,c);
+   v837FocusSection(sections.dogs,'.v834-dog-editor input');
+  });
+  if(needs.missing&&needs.hasDog)button(actions,'Associer le chien à une séance',()=>{
+   if(!v834CanEdit(ctx,c)||!bar.isConnected)return;
+   v837FocusSection(sections.upcoming,'.v834-missing select');
+  });
  }};
 }
 
