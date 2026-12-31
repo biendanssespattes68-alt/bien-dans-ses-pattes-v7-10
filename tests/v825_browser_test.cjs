@@ -97,11 +97,11 @@ const root=path.resolve(__dirname,'..');
  await page.evaluate(()=>{
   $('root').replaceChildren();window.today=()=> '2026-12-30';window.v82ParisToday=today;window.v815TrailCanUse=()=>false;
   window.person=x=>x?[x.firstname,x.lastname].join(' '):'';
-  window.v82ProgressPanel=()=>{};window.render=async()=>{};window.notice=()=>{};
+  window.v82ProgressPanel=()=>{};window.render=async()=>{};window.notice=()=>{};window.v821Epoch=1;window.v827Owner=()=>true;window.reportCalls=[];window.v827Popup=()=>({closed:false,close(){this.closed=true}});window.printPedagogy=async(s,rows,ps,clients,dogs,sessions,period,options)=>{if(!options.live()||!options.popup)throw Error('Missing report context');reportCalls.push({rows,ps});};
   window.formFields=(p,defs,row)=>{const inputs={};for(const [k,l,t,choices] of defs){inputs[k]=choices?select(p,l,choices):field(p,l,row[k],t);if(choices&&row[k]!=null)inputs[k].value=row[k];}const get=()=>Object.fromEntries(defs.map(([k,l,t])=>[k,t==='number'?(inputs[k].value===''?null:Number(inputs[k].value)):inputs[k].value||null]));get.inputs=inputs;return get};
   window.gpxPanel=()=>({save:async()=>({}),clearInbox:async()=>[]});
   window.writes=[];window.api=async(p,m,body)=>{
-   if(m==='POST'){writes.push({p,body});return [{id:body.p_record.id,participant_id:'internal'}];}
+   if(m==='POST'){writes.push({p,body});return [{...body.p_record,id:body.p_record.id,participant_id:'internal'}];}
    if(p.startsWith('clients?'))return [{id:'client',active:true,firstname:'Élève',lastname:'Fictif'}];
    if(p.startsWith('dogs?'))return [{id:'dog',client_id:'client',active:true,name:'Fido'}];
    return [];
@@ -116,8 +116,9 @@ const root=path.resolve(__dirname,'..');
  await page.getByLabel('Localisation',{exact:true}).fill('Lieu fictif');
  await page.getByLabel('Nom du traceur',{exact:true}).fill('Traceur fictif');
  await page.locator('select').filter({has:page.locator('option[value="Double"]')}).selectOption('Double');
- await page.getByRole('button',{name:'Enregistrer la piste',exact:true}).click();
- await page.waitForFunction(()=>writes.length===1);
+ await page.getByRole('button',{name:'Enregistrer et signer le bilan',exact:true}).click();
+ await page.waitForFunction(()=>writes.length===1&&reportCalls.length===1);
+ assert.equal(await page.evaluate(()=>reportCalls[0].rows[0].id===writes[0].body.p_record.id&&reportCalls[0].ps[0].dog_id==='dog'),true);
  const w=await page.evaluate(()=>writes[0]);assert.equal(w.p,'rpc/save_independent_trail_v825');assert.equal(w.body.p_dog_id,'dog');assert.equal(w.body.p_client_id,'client');assert.equal(w.body.p_record.location,'Lieu fictif');assert.equal(w.body.p_record.traceur_name,'Traceur fictif');assert.equal(w.body.p_record.blind_type,'Double');
 
  console.log('V825: 100 selected photos, one interrupted/retried, no duplicate metadata, private recipient, owner auto-approval with storage/response retries, withdrawal and reports, optional GPX metadata and normalized contact matching OK');

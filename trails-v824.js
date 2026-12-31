@@ -70,26 +70,5 @@ function v824AdminDetails(body,r,ctx,appointments,dogs,client){
 function v824ScopedPath(s,path){return typeof path==='string'&&path.startsWith(s.id+'/')&&!path.split('/').some(x=>!x||x==='.'||x==='..'||/[%\\?#\x00-\x1f]/.test(x));}
 function v824SaveBlob(parent,blob,name){const u=URL.createObjectURL(blob),a=el('a',null,parent);a.href=u;a.download=name.replace(/[\\/:*?"<>|\x00-\x1f]/g,'_');a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);}
 function v824TrackDate(data){const preferred=data.dog||data.runner;return preferred&&Number.isFinite(preferred.start)?v821Date(preferred.start):null;}
-// The scan remains on this device. The owner chooses and confirms it in the
-// PDF preview; it is never bundled, uploaded or exposed as a URL in GitHub.
-let v824SignatureFile=null;
-function v824ResetSignature(){v824SignatureFile=null;}
-function v824ReportSignature(w,d,add,s,options,uid,epoch){
- const live=()=>session?.user?.id===uid&&v821Epoch===epoch&&$('space').value===s.slug&&(!options.live||options.live());
- if(s.slug!=='bdsp'||s.role!=='admin'||uid!==v743Owner||!live())return;
- const footer=add('div');footer.style.cssText='margin-top:20px;break-inside:avoid;border-top:1px solid #bbb;padding-top:12px';
- add('p','Stéphane Jeannerey',footer);add('p','Éducateur comportementaliste canin · Instructeur certifié EMP · Instructeur certifiant AMI',footer);
- const signed=add('p','Bilan non signé',footer),img=add('img',null,footer);img.hidden=true;img.style.cssText='width:180px;height:85px;object-fit:contain;object-position:left center';
- const controls=add('div',null,footer);controls.className='v824-no-print';
- const label=add('label','Choisir le scan de signature (PNG, JPG ou WebP) : ',controls);
- const input=add('input',null,label);input.type='file';input.accept='image/png,image/jpeg,image/webp';
- const apply=add('button','Valider et signer ce bilan',controls);
- const remove=add('button','Retirer la signature',controls);
- const msg=add('p',v824SignatureFile?'Scan chargé pour cette session.':'Le scan reste sur cet appareil.',controls);
- let url=null;
- const clear=()=>{if(url)URL.revokeObjectURL(url);url=null;img.hidden=true;img.removeAttribute('src');signed.textContent='Bilan non signé';};
- input.onchange=()=>{if(!live()){msg.textContent='Connexion modifiée.';return;}const f=input.files[0];clear();if(!f)return;if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>3000000||!f.size){msg.textContent='Image non valide : PNG, JPG ou WebP, 3 Mo maximum.';input.value='';return;}v824SignatureFile=f;msg.textContent='Scan prêt. Vérifie le bilan avant de signer.';};
- apply.onclick=async()=>{if(!live()){msg.textContent='Connexion modifiée : ouvre à nouveau le bilan.';return;}if(!v824SignatureFile){msg.textContent='Sélectionne le scan de signature.';return;}if(!w.confirm('Confirmer la validation et la signature de ce bilan ?'))return;clear();const pending=URL.createObjectURL(v824SignatureFile);try{const preview=new w.Image();preview.src=pending;await preview.decode();if(!live()||!preview.naturalWidth||preview.naturalWidth>6000||preview.naturalHeight>6000)throw Error('Image non valide ou connexion modifiée.');url=pending;img.src=url;img.hidden=false;signed.textContent='Validé et signé le '+new Date().toLocaleString('fr-FR',{timeZone:'Europe/Paris'});msg.textContent='Signature apposée sur cet aperçu. Enregistre le PDF.';}catch(e){URL.revokeObjectURL(pending);msg.textContent=e.message;}};
- remove.onclick=()=>{clear();msg.textContent='Signature retirée de cet aperçu.';};
- w.addEventListener('pagehide',()=>{if(url)URL.revokeObjectURL(url);},{once:true});
-}
+// Signature versions and validations are loaded from the owner's private account.
+function v824ResetSignature(){}
