@@ -102,7 +102,7 @@ function v83RenderCertificates(rows,body,s,live){
     const actions=el('div',null,row);actions.className='v83-doc-actions';
     button(actions,'Ouvrir / imprimer le PDF',()=>{if(live())return v742Download(s,item,true);});
     button(actions,'Télécharger le PDF',()=>{if(live())return v742Download(s,item);});
-   }else el('p','Certificat obtenu — PDF non déposé ou non disponible.',row).className='v83-muted';
+   }else el('p',v82IsAmi(item)?'Examen réussi — certificat PDF fourni par l’AFC non déposé ou non disponible.':'Certificat obtenu — PDF non déposé ou non disponible.',row).className='v83-muted';
   }
  }
 }
