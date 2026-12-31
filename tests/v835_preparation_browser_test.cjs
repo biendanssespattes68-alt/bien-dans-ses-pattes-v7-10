@@ -51,6 +51,13 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
  await alert.getByRole('button',{name:'Ajouter le chien',exact:true}).click();
  assert.equal(await dogName.inputValue(),'Brouillon fictif');assert.equal(await dogEditor.count(),1);
  await dogEditor.getByRole('button',{name:'Annuler',exact:true}).click();assert.equal(await dogEditor.count(),0);assert.equal(writes.length,0);
+ // Simulate a later successful dog registration, without writing any real or mocked data through the UI.
+ dogs.push({id:id(12),client_id:b,name:'Néo fictif',active:true});
+ await page.getByRole('button',{name:'Actualiser la fiche',exact:true}).click();
+ const associate=alert.getByRole('button',{name:'Associer le chien à une séance',exact:true});await associate.waitFor();
+ await associate.click();assert.equal(await page.evaluate(()=>document.activeElement?.closest('.v834-missing')!==null),true);
+ assert.equal(await page.locator('.v834-missing select').inputValue(),'');assert.equal(writes.length,0);
+ dogs.pop();
  await page.getByRole('button',{name:'Retour au tableau de bord',exact:false}).click();await prep.getByText('Marc Test',{exact:true}).waitFor();assert.equal(await group.getByRole('button',{name:'Terrain',exact:true}).getAttribute('aria-pressed'),'true');
  await page.locator('#mobile-nav').getByRole('button',{name:'Binômes'}).click();const search=page.getByLabel('Rechercher un binôme');await page.getByText('Chiens : Théa · Berger',{exact:true}).waitFor();await search.fill('elodie thea');assert.equal(await page.locator('#content .card').filter({hasText:'Marc Test'}).count(),0);assert.equal(await page.getByText('CHIEN INTERDIT',{exact:false}).count(),0);await page.locator('#content .card').filter({hasText:'Élodie Test'}).getByRole('button',{name:'Consulter la fiche complète'}).click();await page.locator('.v743-dossier-header').getByRole('heading',{name:'Élodie Test'}).waitFor();await page.getByText('Fiche complète chargée',{exact:false}).waitFor();
  const rail=page.getByRole('navigation',{name:'Rubriques de la fiche'}),jump=rail.getByLabel('Aller à une rubrique');
