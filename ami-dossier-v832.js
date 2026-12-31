@@ -5,7 +5,8 @@ const v832Fees=Object.freeze({MT1:60,MT2:100,MT3:100,MT4:100,MT5:100});
 const v832MaxPdf=10485760;
 const v832CanUse=s=>s?.slug==='bdsp'&&v81CanManage(s);
 function v832Fee(level){if(!Object.hasOwn(v832Fees,level))throw Error('Niveau AMI MT1 à MT5 requis.');return v832Fees[level];}
-function v832ExamFee(row,level){return row?.id&&['passed','failed','cancelled'].includes(row.result)?row.exam_fee:v832Fee(level);}
+function v832ExamFee(row,level){return row?.id&&(['passed','failed','cancelled'].includes(row.result)||row.level===level&&row.exam_fee!=null)?row.exam_fee:v832Fee(level);}
+function v832FeeValue(value){const str=String(value??'').trim();if(!/^\d+(?:\.\d{1,2})?$/.test(str)||Number(str)>999999.99)throw Error('Indique un tarif d’examen valide en euros.');return Number(str);}
 function v832Membership(rows,date){
  const valid=rows.filter(r=>v814ValidAt([r],date));
  if(valid.length!==1)throw Error(valid.length?'Plusieurs adhésions AFC valables : vérifier la période et le numéro dans le dossier.':'Adhésion AFC à vérifier pour la date de l’examen.');return valid[0];

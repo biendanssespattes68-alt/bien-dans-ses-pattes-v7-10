@@ -4,7 +4,7 @@ const s={id:uuid(1),slug:'bdsp',role:'admin'},c={id:uuid(2),space_id:s.id,active
 const serv={id:uuid(5),space_id:s.id,name:'Pass Initiation',active:true,category:'Forfait',session_count:5,price:'150.00'};
 let owner=true,live=true,client=c,dogs=[d],catalog=[serv],rows=[],written=[],failAfterWrite=false;
 const ctx={s,live:()=>live};
-const box={console,spaces:[s],v743ValidId:id=>/^[\da-f-]{36}$/.test(id||''),v743Id:id=>{if(!/^[\da-f-]{36}$/.test(id||''))throw Error('id');return id;},v87CanUse:x=>owner&&x.slug==='bdsp',v84CanUse:x=>owner&&x.slug==='bdsp',v84PassNames:{[serv.id]:'Pass Initiation'},v87Cents:x=>/^\d+(?:\.\d{1,2})?$/.test(String(x))?Math.round(Number(x)*100):null,v87DateValid:x=>/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x,v742Today:()=> '2026-12-31',v743LoadDogs:async()=>dogs,v743Paged:async(t)=>t==='services'?catalog:[],api:async(q,m='GET',p)=>{if(q.startsWith('clients?'))return [client];if(m==='POST'){written.push(p);rows.push({...p,remaining_sessions:p.total_sessions,expiry_date:'2027-12-31'});if(failAfterWrite)throw Error('lost');return [rows.at(-1)];}return rows.filter(r=>q.includes('id=eq.'+r.id));}};
+const box={console,spaces:[s],v743ValidId:id=>/^[\da-f-]{36}$/.test(id||''),v743Id:id=>{if(!/^[\da-f-]{36}$/.test(id||''))throw Error('id');return id;},v87CanUse:x=>owner&&x.slug==='bdsp',v84CanUse:x=>owner&&x.slug==='bdsp',v84PassNames:{[serv.id]:'Pass Initiation'},v87Cents:x=>/^\d+(?:\.\d{1,2})?$/.test(String(x))?Math.round(Number(x)*100):null,v87DateValid:x=>/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x,v742Today:()=> '2026-12-31',v743LoadDogs:async()=>dogs,v743Paged:async(t)=>t==='services'?catalog:[],api:async(q,m='GET',p)=>{if(q.startsWith('clients?'))return [client];if(q.startsWith('services?')){const v=catalog.find(r=>q.includes('id=eq.'+r.id));if(!v)return [];if(m==='PATCH'){if(!q.includes('price=eq.'+Number(v.price)))return [];v.price=p.price;}return [v];}if(m==='POST'){written.push(p);rows.push({...p,remaining_sessions:p.total_sessions,expiry_date:'2027-12-31'});if(failAfterWrite)throw Error('lost');return [rows.at(-1)];}return rows.filter(r=>q.includes('id=eq.'+r.id));}};
 vm.createContext(box);vm.runInContext(fs.readFileSync('dossier-actions-v834.js','utf8'),box);
 const run=(code,vars={})=>{Object.assign(box,{s,c,d,other,ctx,serv,...vars});return vm.runInContext(code,box);};
 (async()=>{
@@ -14,7 +14,7 @@ const run=(code,vars={})=>{Object.assign(box,{s,c,d,other,ctx,serv,...vars});ret
  assert.throws(()=>run('v834PassDraft(s,c,serv,"",d.id)'),/prix/);
  assert.equal(run('v834PassDraft(s,c,serv,"150",d.id).used_sessions'),0);
  assert.equal(run('v834PassDraft(s,c,serv,"150",d.id).paid'),false);
- owner=false;await assert.rejects(run('v834CreatePass(ctx,c,serv,"150",d.id,"2026-12-31")'),/accès/);assert.equal(written.length,0);owner=true;
+ owner=false;await assert.rejects(run('v834ChangeCatalogPrice(s,serv,"175",()=>true)'),/non autorisé/);await assert.rejects(run('v834CreatePass(ctx,c,serv,"150",d.id,"2026-12-31")'),/accès/);assert.equal(written.length,0);owner=true;
  client=other;await assert.rejects(run('v834SaveDog(ctx,c,null,{name:"Bêta"},other.id)'),/inactif/);client=c;
  await assert.rejects(run('v834SaveDog(ctx,c,null,{name:"Álpha"},other.id)'),/déjà/);
  failAfterWrite=true;
@@ -22,6 +22,7 @@ const run=(code,vars={})=>{Object.assign(box,{s,c,d,other,ctx,serv,...vars});ret
  await run('v834CreatePass(ctx,c,serv,"150",id,"2026-12-31")',{id});assert.equal(written.length,1);
  await assert.rejects(run('v834CreatePass(ctx,c,serv,"170",id,"2026-12-31")',{id}),/autres données/);
  catalog=[{...serv,price:'151.00'}];await assert.rejects(run('v834CreatePass(ctx,c,serv,"150",id,"2026-12-31")',{id}),/modifiée/);assert.equal(written.length,1);catalog=[serv];
+ catalog=[{...serv}];const changed=await run('v834ChangeCatalogPrice(s,serv,"175",()=>true)');assert.equal(changed.price,175);assert.equal(rows[0].purchase_price,150);await assert.rejects(run('v834ChangeCatalogPrice(s,serv,"180",()=>true)'),/modifié ailleurs/);
  live=false;await assert.rejects(run('v834SaveDog(ctx,c,null,{name:"Gamma"},other.id)'),/accès/);assert.equal(written.length,1);
  console.log('PASS : dossier actif et périmètre, données invalides, prix catalogue, droits financiers, nom du chien, création idempotente et reprise après réponse perdue.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

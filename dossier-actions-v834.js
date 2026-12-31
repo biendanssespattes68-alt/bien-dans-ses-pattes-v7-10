@@ -186,3 +186,53 @@ function v834Tools(parent,ctx,c,sections){
   alerts.textContent=notes.join(' · ');alerts.hidden=!notes.length;
  }};
 }
+
+// Catalogue prices are editable independently of purchased packages and payment ledger.
+function v834TariffAccess(s,live){
+ if(!live()||!v87CanUse(s)||!spaces.some(x=>x.id===s.id&&x.slug===s.slug&&x.role==='admin'))throw Error('Accès aux tarifs non autorisé.');
+}
+async function v834TariffRows(s,live){
+ v834TariffAccess(s,live);
+ const rows=await v743Paged('services','space_id=eq.'+v743Id(s.id)+'&active=eq.true&select=id,space_id,name,category,price,session_count,active');
+ v834TariffAccess(s,live);
+ return rows.filter(v=>v.space_id===s.id&&v.active===true&&v743ValidId(v.id)&&v87Cents(v.price)!=null).sort((a,b)=>String(a.category||'').localeCompare(String(b.category||''),'fr')||String(a.name).localeCompare(String(b.name),'fr'));
+}
+async function v834ChangeCatalogPrice(s,original,amount,live){
+ v834TariffAccess(s,live);
+ const cents=v87Cents(amount),before=v87Cents(original?.price);
+ if(!original||original.space_id!==s.id||original.active!==true||!v743ValidId(original.id)||before==null||cents==null||cents<0||cents>99999999||cents===before)throw Error('Indique un nouveau tarif valide.');
+ const query='services?space_id=eq.'+v743Id(s.id)+'&id=eq.'+v743Id(original.id)+'&active=eq.true';
+ const rows=await api(query+'&select=id,space_id,name,category,price,session_count,active');
+ v834TariffAccess(s,live);
+ if(!v834Exactly(rows,{id:original.id,space_id:s.id,active:true,price:before/100}))throw Error('Tarif modifié ailleurs. Actualise avant de confirmer.');
+ const saved=await api(query+'&price=eq.'+(before/100),'PATCH',{price:cents/100});
+ if(!live()||!v834Exactly(saved,{id:original.id,space_id:s.id,active:true,price:cents/100}))throw Error('Modification non confirmée. Actualise le catalogue avant de réessayer.');
+ return saved[0];
+}
+function v834TariffPanel(parent,s,live,after=null){
+ if(!v87CanUse(s))return;
+ button(parent,'Modifier les tarifs du catalogue',async()=>{
+  if(!live()||!parent.isConnected)return;
+  parent.querySelector('.v834-tariffs')?.remove();
+  const box=el('section',null,parent);box.className='v834-editor v834-tariffs';el('h4','Tarifs du catalogue BDSP',box);
+  el('p','Les nouveaux tarifs concernent les futures ventes dans l’application. Les forfaits achetés, les règlements, Reservio et le site public ne sont pas modifiés.',box);
+  const msg=el('p','Chargement…',box);msg.setAttribute('role','status');
+  button(box,'Fermer',()=>box.remove());
+  const alive=()=>live()&&box.isConnected;
+  let rows;try{rows=await v834TariffRows(s,alive);}catch(e){if(alive())msg.textContent=e.message;return;}
+  if(!alive())return;msg.textContent=rows.length?'Choisis une prestation et confirme le nouveau prix.':'Aucune prestation active disponible.';
+  for(const v of rows){
+   const item=el('div',null,box);item.className='v834-tariff-item';
+   el('strong',v.name,item);if(v.category)el('p',v.category,item);
+   const amount=field(item,'Tarif '+v.name+' (€)',Number(v.price),'number');amount.min='0';amount.step='0.01';
+   button(item,'Enregistrer le tarif',async()=>{
+    if(!alive())return;const value=amount.value,cents=v87Cents(value),old=v87Cents(v.price);
+    if(cents==null||cents<0||cents>99999999||cents===old)throw Error('Indique un nouveau tarif valide.');
+    if(!confirm(v.name+' : '+v87Euro(old)+' → '+v87Euro(cents)+' ? Les ventes passées ne seront pas modifiées.'))return;
+    try{const saved=await v834ChangeCatalogPrice(s,v,value,alive);if(!alive())return;v.price=saved.price;amount.value=Number(saved.price);msg.textContent='Tarif enregistré : '+v.name+' · '+v743Money(saved.price);if(after){await after();notice('Nouveau tarif enregistré. Les forfaits existants restent inchangés.');}}
+    catch(e){if(alive())msg.textContent=e.message;}
+   });
+  }
+  box.scrollIntoView({block:'nearest'});
+ });
+}
