@@ -63,13 +63,7 @@ async function v821Prepare(ctx,group){
  if(candidates.length!==1)return null;
  return {group,df,rf,dog,runner,...candidates[0]};
 }
-async function v821Upload(ctx,path,file,hash){
- ctx.check();
- // A deterministic path is safe after a retry only if existing bytes match.
- try{await gpxStorage(path,'POST',file);}catch(e){/* Existing deterministic object must match exactly. */}
- ctx.check();const blob=await gpxStorage(path,'GET');ctx.check();if(await v819Hash(new Uint8Array(await blob.arrayBuffer()))!==hash)throw Error('Intégrité de l’archive GPX non confirmée. Fichiers conservés.');
- ctx.check();
-}
+async function v821Upload(ctx,path,file,hash){return v828Archive(ctx,path,file,hash);}
 async function v821Assign(ctx,p){
  const {group,dog,runner,df,rf,participant}=p;
  const dr=group.dog[0],rr=group.runner[0];
