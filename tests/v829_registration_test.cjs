@@ -1,0 +1,36 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const { PGlite }=require('@electric-sql/pglite');
+(async()=>{
+ const db=new PGlite();
+ await db.exec(`
+ create schema auth;
+ create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+ create table persons(id uuid primary key default gen_random_uuid());
+ create table spaces(id uuid primary key default gen_random_uuid(),slug text);
+ create table space_memberships(space_id uuid,user_id uuid,role text,active boolean);
+ create table clients(id uuid primary key default gen_random_uuid(),person_id uuid,space_id uuid,firstname text,lastname text,email text,phone text,address text,postal_code text,city text,active boolean default true,archived_at timestamptz,access_disabled_by_archive boolean default false);
+ create table dogs(id uuid primary key default gen_random_uuid(),client_id uuid,name text,breed text,sex text,birth_date date,active boolean default true);
+ create table inscription_requests(id uuid primary key default gen_random_uuid(),structure text,prenom text,nom text,email text,telephone text,adresse text,code_postal text,ville text,nom_chien text,race_chien text,sexe_chien text,naissance_chien date,consentement_rgpd boolean,statut text default 'pending',date_validation timestamptz,validated_by uuid,integrated_client_id uuid,integrated_dog_id uuid);
+ create function find_inscription_matches(p_request_id uuid) returns table(client_id uuid, person_id uuid, active boolean) language sql as $$ select c.id,c.person_id,c.active from public.clients c join public.inscription_requests r on r.id=p_request_id and r.statut='pending' where lower(trim(c.email))=lower(trim(r.email)) $$;
+ insert into spaces values ('00000000-0000-4000-8000-000000000001','bdsp');
+ insert into space_memberships values ('00000000-0000-4000-8000-000000000001','fd861b25-c47e-444a-adc3-4785d6c41d0b','admin',true);
+ insert into persons values ('00000000-0000-4000-8000-000000000002');
+ insert into clients(id,person_id,space_id,firstname,lastname,email) values ('00000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000001','Fictif','Test','fake@example.com');
+ insert into dogs(id,client_id,name,breed) values ('00000000-0000-4000-8000-000000000004','00000000-0000-4000-8000-000000000003','Nox','Malinois');
+ insert into inscription_requests(id,structure,prenom,nom,email,nom_chien,race_chien,consentement_rgpd) values ('00000000-0000-4000-8000-000000000005','BDSP','Fictif','Test','fake@example.com',' nox ','incorrect',true),('00000000-0000-4000-8000-000000000006','BDSP','Fictif','Test','fake@example.com','Nox','incorrect',true),('00000000-0000-4000-8000-000000000007','BDSP','Autre','Test','other@example.com','Nova','Malinois',true);
+ `);
+ await db.exec(fs.readFileSync('database/v829_registration_existing_dog.sql','utf8'));
+ const id=i=>'00000000-0000-4000-8000-00000000000'+i, q=(i,existing=id(3))=>db.query('select integrate_inscription($1,$2) result',[id(i),existing]);
+ await assert.rejects(q(5),/Accès non autorisé/);
+ await db.query("select set_config('request.jwt.claim.sub','fd861b25-c47e-444a-adc3-4785d6c41d0b',false)");
+ assert.equal((await q(5,null)).rows[0].result.status,'needs_review');
+ const r=(await q(5)).rows[0].result;assert.equal(r.dog_id,id(4));assert.equal(r.client_id,id(3));
+ assert.equal((await db.query('select breed from dogs')).rows[0].breed,'Malinois');
+ assert.equal((await db.query("select statut from inscription_requests where id=$1",[id(5)])).rows[0].statut,'approved');
+ await db.query("insert into dogs(client_id,name) values ($1,'Nox')",[id(3)]);
+ await assert.rejects(q(6),/Plusieurs chiens/);
+ const n=(await q(7,null)).rows[0].result;assert.equal(n.status,'approved');assert.ok(n.dog_id);
+ console.log('PASS: existing active dog reuse and attributes retained; ambiguity blocked; novel registration; authorization.');
+ await db.close();
+})().catch(e=>{console.error(e);process.exitCode=1;});

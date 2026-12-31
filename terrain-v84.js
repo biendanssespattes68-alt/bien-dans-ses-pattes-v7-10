@@ -24,7 +24,7 @@ let v84Selection=null;
 function v84Reset(){v84Selection=null;}
 function v84OpenTerrain(s,r){if(!v84CanUse(s))return;v84Selection=r?{user:session.user.id,space:s.id,day:v84Day(r.start_at),id:r.id}:null;current=v84FieldModule;return render();}
 function v84DashboardLink(grid,s){if(!v84CanUse(s))return;const b=button(grid,'',()=>v84OpenTerrain(s));b.className='card v8-stat v81-dashboard-link v84-dashboard';el('strong','Mode terrain',b);el('span','Présences, forfaits et pistes',b);}
-const v84SessionFields='id,space_id,title,activity,status,start_at,end_at,location,meeting_instructions,capacity,source';
+const v84SessionFields='id,space_id,title,activity,status,start_at,end_at,location,meeting_instructions,capacity,source,calendar_sync_status,calendar_sync_error';
 const v84ParticipantFields='id,space_id,session_id,client_id,dog_id,package_id,gift_voucher_id,status,session_deducted,calendar_managed';
 async function v84LoadDetail(s,id){
  if(!v84CanUse(s))throw Error('Accès non autorisé.');
@@ -101,7 +101,7 @@ async function v84Terrain(c,s,g){
   for(const r of sessions){
    const parts=ps.filter(p=>p.session_id===r.id&&v84Booked(p)),missing=parts.filter(p=>!p.dog_id).length;
    const b=button(choices,'',async()=>{state.id=r.id;mark();await load();});b.className='v84-session';
-   el('strong',r.title,b);el('span',v84Date(r.start_at)+' · '+v84Time(r.start_at)+' – '+v84Time(r.end_at),b);el('span',parts.length+'/'+r.capacity+' inscrits · '+parts.filter(p=>p.status==='present').length+' présents'+(missing?' · '+missing+' chien(s) à associer':'')+(r.status==='cancelled'?' · Annulée':'')+(state.past&&typeof v89NeedsReview==='function'?' · '+parts.filter(v89NeedsReview).length+' à vérifier':''),b);cards.push([b,r.id]);
+   el('strong',r.title,b);el('span',v84Date(r.start_at)+' · '+v84Time(r.start_at)+' – '+v84Time(r.end_at),b);el('span',parts.length+' dossier(s) / '+r.capacity+' places · '+parts.filter(p=>p.status==='present').length+' présents'+(missing?' · '+missing+' chien(s) à associer':'')+(r.status==='cancelled'?' · Annulée':'')+(state.past&&typeof v89NeedsReview==='function'?' · '+parts.filter(v89NeedsReview).length+' à vérifier':''),b);cards.push([b,r.id]);
   }
   if(!sessions.some(x=>x.id===state.id))state.id=(sessions.find(x=>x.status==='planned')||sessions[0]).id;
   function mark(){for(const [b,id] of cards){b.dataset.selected=String(id===state.id);b.setAttribute('aria-pressed',String(id===state.id));}}
@@ -114,9 +114,10 @@ async function v84Terrain(c,s,g){
   const r=data.r;
   detail.replaceChildren();const head=el('div',null,detail);head.className='card v84-heading';
   el('h3',r.title,head);const booked=data.participants.filter(v84Booked);
-  el('strong',booked.length+'/'+r.capacity+' inscrits · '+booked.filter(p=>p.status==='present').length+' présents',head);
+  el('strong',booked.length+' dossier(s) / '+r.capacity+' places · '+booked.filter(p=>p.status==='present').length+' présents',head);
   el('p',[v84Date(r.start_at),v84Time(r.start_at)+' – '+v84Time(r.end_at),r.location].filter(Boolean).join(' · '),head);
   if(r.meeting_instructions)el('p',r.meeting_instructions,head);
+  if(r.calendar_sync_status==='review_required')el('p',r.calendar_sync_error||'Réservations ou chiens à vérifier.',head).className='v85-muted';
   if(v84Day(r.start_at)<today&&v84Started(r))el('p','Régularisation : le décompte utilise la date de cette séance, pas celle de la saisie.',head).className='v85-muted';
   if(r.status!=='planned')el('p','Séance '+v743Label(r.status).toLowerCase()+' : aucune validation disponible.',head);
   else if(!v84Started(r))el('p','Préparation possible. Les présences et décomptes sont disponibles à partir du début de la séance.',head);

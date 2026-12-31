@@ -472,6 +472,7 @@ Deno.serve(async (req) => {
 
           const participants = [];
           const matchedIds = new Set<string>();
+          const quantities = new Map<string, number>();
 
           for (const line of description.split(/\r?\n/)) {
 
@@ -481,6 +482,9 @@ Deno.serve(async (req) => {
 
             if (parts.length !== 3) continue;
 
+            const multi=parts[0].match(/^(\d+)\s*[x×]\s+(.+)$/i);
+            const quantity=multi?Number(multi[1]):1;
+            const conductor=multi?multi[2]:parts[0];
             const email = normalizeEmail(parts[1]);
             const phone = normalizePhone(parts[2]);
 
@@ -502,8 +506,8 @@ Deno.serve(async (req) => {
             const normalizeName = (value:string) => (value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim().split(/\s+/).sort().join(" ");
             const namesMatch = (client:any) => {
               const name=client.firstname+" "+client.lastname;
-              if (normalizeName(parts[0])===normalizeName(name)) return true;
-              return (client.dogs||[]).some((dog:any)=>dog.active && normalizeName(parts[0])===normalizeName(name+" et "+dog.name));
+              if (normalizeName(conductor)===normalizeName(name)) return true;
+              return (client.dogs||[]).some((dog:any)=>dog.active && normalizeName(conductor)===normalizeName(name+" et "+dog.name));
             };
             if (emailMatches.length===1 && phoneMatches.length===1 &&
                 emailMatches[0].id===phoneMatches[0].id && namesMatch(emailMatches[0])) {
@@ -513,7 +517,8 @@ Deno.serve(async (req) => {
                 status = "duplicate";
               } else {
                 matchedIds.add(clientId);
-                status = "matched";
+                quantities.set(clientId, quantity);
+                status = Number.isSafeInteger(quantity)&&quantity>0&&quantity<=Number(occupancy[2])?"matched":"manual_review";
               }
 
             } else if (
@@ -531,6 +536,7 @@ Deno.serve(async (req) => {
 
             participants.push({
               participant_number: participants.length + 1,
+              quantity,
               email_matches: emailMatches.length,
               phone_matches: phoneMatches.length,
               status
@@ -539,7 +545,8 @@ Deno.serve(async (req) => {
 
           const matched = participants.filter(
             participant => participant.status === "matched"
-          ).length;
+          ).reduce((n,p)=>n+p.quantity,0);
+          const extractedSeats = participants.reduce((n,p)=>n+p.quantity,0);
 
           if (syncing) {
             const capacity = Number(occupancy[2]);
@@ -550,7 +557,7 @@ Deno.serve(async (req) => {
                 Date.parse(event.start.dateTime) <= Date.now() ||
                 Date.parse(event.end.dateTime) <= Date.parse(event.start.dateTime) ||
                 !Number.isSafeInteger(capacity) || capacity <= 0 || expected > capacity ||
-                expected !== participants.length || matched !== expected) {
+                expected !== extractedSeats || matched !== expected) {
               await flag(event.id, "Horaires ou inscriptions a verifier");
               continue;
             }
@@ -568,10 +575,11 @@ Deno.serve(async (req) => {
                   p_client_id:client.id,p_dog_id:dogs[0].id,p_source_updated_at:event.updated
                 });
               } else {
-                id = await rpc("sync_bdsp_calendar_session", {
+                id = await rpc("sync_bdsp_calendar_quantities_v829", {
                   p_external_id: event.id, p_title: title,
                   p_start_at: event.start.dateTime, p_end_at: event.end.dateTime,
                   p_capacity: capacity, p_client_ids: Array.from(matchedIds),
+                  p_quantities: Array.from(matchedIds, id=>quantities.get(id)),
                   p_source_updated_at: event.updated
                 });
               }
@@ -584,7 +592,7 @@ Deno.serve(async (req) => {
 
           if (importing && Date.parse(event.start.dateTime) === Date.parse(body.target_start)) {
             candidates.push({ event, title, expected, capacity: Number(occupancy[2]),
-              valid: expected === participants.length && matched === expected,
+              valid: expected === extractedSeats && matched === expected && expected === participants.length,
               clientIds: Array.from(matchedIds) });
           }
 
@@ -592,11 +600,12 @@ Deno.serve(async (req) => {
             title,
             start: event.start.dateTime,
             expected_participants: expected,
-            extracted_participants: participants.length,
+            extracted_participants: extractedSeats,
+            extracted_conductors: participants.length,
             matched_participants: matched,
-            count_consistent: expected === participants.length,
+            count_consistent: expected === extractedSeats,
             identity_checks_passed:
-              expected === participants.length &&
+              expected === extractedSeats &&
               matched === expected,
             participants
           });
@@ -624,7 +633,7 @@ Deno.serve(async (req) => {
               p_title: c.title,
               p_start_at: event.start.dateTime,
               p_end_at: event.end.dateTime,
-              p_location: event.location || null,
+              p_location: null, // Agenda location is not a verified meeting point.
               p_capacity: c.capacity,
               p_client_ids: c.clientIds
             })

@@ -374,3 +374,13 @@ body[data-theme=dark] .v81-account-status[data-group=ready]{color:#8edcb0}body[d
 @media(max-width:500px){.v823-credit-actions{flex-direction:column;align-items:stretch}}
 
 .v824-trails{margin-top:1rem;min-width:0}.v824-trails h3{margin:.5rem 0}.v824-trail,.v824-history{margin:.25rem 0;border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 20%,transparent);border-radius:8px;overflow:hidden}.v824-trail>summary,.v824-history>summary{cursor:pointer;padding:.6rem .75rem;line-height:1.4;overflow-wrap:anywhere}.v824-trail>summary strong{font-size:.93rem}.v824-trail-metrics{display:block;font-size:.81rem;opacity:.87;padding-left:1rem}.v824-trail-body,.v824-history>div{padding:.35rem .75rem .6rem}.v824-history>summary{font-weight:600}.v824-drop{border:2px dashed currentColor;border-radius:8px;padding:1rem;margin:.5rem 0}.v824-drop[data-dragging=true]{outline:3px solid #609b74;outline-offset:2px}
+
+/* V8.29: directory of AMI colleagues, compact on phones. */
+.v829-ami-logo{width:128px;height:128px;object-fit:contain;display:block;margin:0 auto 1rem}
+.v829-partner-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin:12px 0 24px}
+.v829-partner{display:flex;flex-direction:column;align-items:flex-start}
+.v829-partner img{width:100%;height:118px;object-fit:contain;background:#fff;border-radius:8px;margin-bottom:8px}
+.v829-partner h4{margin:4px 0 8px}
+.v829-stage{margin-bottom:16px}
+.v829-stage-entry{padding:14px 0;border-top:1px solid #d5d9d3}
+.v829-stage textarea{width:100%;min-height:80px;resize:vertical}

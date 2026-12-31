@@ -16,6 +16,7 @@ const ctx=vm.createContext({console,Date,Map,TextEncoder,Uint8Array,space,uid,pa
  if(uploads.has(path))throw Error('Conflict');uploads.set(path,file);},
  api:async(q,m,p)=>{if(!m){if(q.includes('participant_id=eq.'))return dayExisting?[{id:id(99)}]:saved;if(wrong)return [{id:id(99)}];return saved;}assert.equal(m,'POST');assert.match(q,/^training_records$/);if(fail)throw Error('Échec enregistrement');saved=[p];if(forceDuplicate)throw Object.assign(Error('Conflit'),{httpStatus:409});return saved;},
  confirm:()=>true});
+vm.runInContext(fs.readFileSync('gpx-archive-v828.js','utf8'),ctx);
 vm.runInContext(fs.readFileSync('gpx-auto-v821.js','utf8'),ctx);
 const run=x=>vm.runInContext(x,ctx);
 (async()=>{

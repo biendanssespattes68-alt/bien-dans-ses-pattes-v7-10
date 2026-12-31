@@ -21,6 +21,8 @@ jobs:
           node --check gpx-inbox-v819.js
           node tests/v821_session_test.cjs
           node tests/v821_gpx_test.cjs
+          node --check gpx-archive-v828.js
+          node tests/v828_archive_test.cjs
           node tests/v815_core_test.cjs
           node --check navigation-v822.js
           node --check inscriptions-v822.js
@@ -30,7 +32,18 @@ jobs:
           node --check trails-v824.js
           node tests/v824_trails_test.cjs
           node tests/v83_student_test.cjs
-      - run: npm install --no-save --ignore-scripts playwright@1.62.1
+          node --check stages-v829.js
+          node --check stage-public-v829.js
+          node --check network-v829.js
+          node tests/v812_references_test.cjs
+          node tests/v82_activation_test.cjs
+          node tests/v8_calendar_test.cjs
+      - run: npm install --no-save --ignore-scripts playwright@1.62.1 @electric-sql/pglite@0.6.4
+      - run: |
+          node tests/v829_registration_test.cjs
+          node tests/v829_access_test.cjs
+          node tests/v829_calendar_test.cjs
+          node tests/v829_stages_test.cjs
       - run: npx playwright install --with-deps chromium
       - run: node tests/v815_browser_test.cjs
       - run: node tests/v821_browser_test.cjs
@@ -41,3 +54,4 @@ jobs:
       - run: node tests/v824_browser_test.cjs
       - run: node tests/v825_browser_test.cjs
       - run: node tests/v827_browser_test.cjs
+      - run: node tests/v829_stage_browser_test.cjs

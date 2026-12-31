@@ -200,6 +200,15 @@ Deno.serve(async (req) => {
       return respond({success:false,status:"verification_required",message:"Utiliser l’application en production pour toute activation."},403);
     }
 
+    // Persist the administrator's explicit choice, for automatic linking on
+    // the pupil's first verified login (never for a preview).
+    const { data: intent, error: intentError } = await userClient.rpc(
+      "record_access_intent_v829", { p_client_id: clientId }
+    );
+    if (intentError || intent !== true) {
+      return respond({ success: false, status: "verification_required",
+        message: "Autorisation d'accès non enregistrée. Vérifier le dossier." }, 409);
+    }
     const adminClient = createClient(url, serviceKey, {
       auth: {
         persistSession: false,
@@ -571,3 +580,4 @@ Deno.serve(async (req) => {
   }
 
 });
+

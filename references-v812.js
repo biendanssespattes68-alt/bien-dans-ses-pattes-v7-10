@@ -2,7 +2,12 @@
 // V8.12 – owner-only private original PDF library. No public links or automatic transmission.
 const v812Module='Référentiels AMI';
 const v812Slots=[
+ ['reglement','Règlement général officiel des examens – V4.2026','Règlement général'],
+ ['mt1','Annexe règlement MT1 + grille d’évaluation','Règlement technique'],
+ ['mt2','Annexe règlement MT2 + grille d’évaluation','Règlement technique'],
  ['mt3','Annexe règlement MT3 + grille d’évaluation','Règlement technique'],
+ ['mt4','Annexe règlement MT4 + grille d’évaluation','Règlement technique'],
+ ['mt5','Annexe règlement MT5 + grille d’évaluation','Règlement technique'],
  ['charte','Charte AMI','Charte de référence'],
  ['passerelles','Politique de passerelles et de repositionnement des binômes','Passerelles'],
  ['formation','Formation instructeur certifiant AMI','Formation']
@@ -104,7 +109,7 @@ async function v812Library(c,s,g){
       const f=await v812File(s,row,live,progress);
       if(popup&&!popup.closed){
        const url=URL.createObjectURL(f);popup.location.href=url;setTimeout(()=>URL.revokeObjectURL(url),120000);
-       info.textContent=print?'Dans le lecteur PDF, utilise l’icône Imprimer (ou Ctrl+P).':'PDF original ouvert.';
+       info.textContent=print?'Dans le lecteur PDF, utilise Imprimer (ou Ctrl+P).'+(/^mt[1-5]$/.test(row.doc_key)?' Pour la grille seule, sélectionne les pages 2–3.':''):'PDF original ouvert.';
       }else{v812SaveFile(f);info.textContent='Le PDF a été téléchargé. Ouvre-le pour le consulter ou l’imprimer.';}
      }catch(e){if(popup&&!popup.closed)popup.close();info.textContent=e.message;throw e;}
     }
@@ -122,7 +127,7 @@ async function v812Library(c,s,g){
       }else{v812SaveFile(f);info.textContent='Partage natif indisponible sur cet appareil : le PDF est téléchargé, prêt à joindre à un e-mail ou WhatsApp.';}
      });
     }
-    if(r)actions(action,r);
+    if(r){actions(action,r);if(/^mt[1-5]$/.test(key))el('p','Grille d’évaluation : pages 2–3 du PDF original.',card).className='v742-caption';}
     if(source){const a=el('a','Ouvrir la source Canva',action);a.href=source;a.target='_blank';a.rel='noopener noreferrer';}
     const details=el('details',null,card);el('summary',r?'Déposer une nouvelle version':'Importer le PDF original',details);
     el('p','PDF de 20 Mo maximum. Les versions précédentes sont conservées.',details);
