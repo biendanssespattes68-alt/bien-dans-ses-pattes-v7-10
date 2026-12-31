@@ -391,3 +391,7 @@ body[data-theme=dark] .v81-account-status[data-group=ready]{color:#8edcb0}body[d
 @media(max-width:550px){.v834-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.v834-links button{width:100%;text-align:left;padding:8px}.v834-editor button,.v834-missing button{max-width:100%;white-space:normal}}
 
 .v834-tariff-item{border-top:1px solid #879a8c80;padding:10px 0}.v834-tariff-item p{margin:4px 0;color:#52655e;font-size:.88rem}
+
+/* V8.35: preparation of future sessions and binôme search. */
+.v835-dog-names{font-weight:600;color:var(--accent,#235c45);overflow-wrap:anywhere}.v835-dog-missing{font-weight:600;color:#824400}.v835-directory-status{font-size:.87rem;color:#596b63}.v835-preparation{margin-top:14px!important}.v835-preparation h3{margin:0 0 8px}.v835-prep-total{font-weight:650}.v835-prep-row{padding:9px 0;border-top:1px solid #879a8c60;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}.v835-prep-row strong{flex:1;min-width:120px}.v835-prep-row span{color:#824400}.v835-prep-row button{margin:3px 0;white-space:normal;max-width:100%}
+@media(max-width:550px){.v835-prep-row{display:block}.v835-prep-row strong,.v835-prep-row span{display:block}.v835-prep-row button{width:100%;text-align:left}}

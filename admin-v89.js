@@ -39,7 +39,7 @@ async function v89Dashboard(parent,s,g){
  if(v81CanManage(s))quick('Inscriptions à traiter','Valider les nouveaux dossiers et les accès',()=>{current='Inscriptions en attente';return render()});
  const cards=el('div',null,panel);cards.className='v89-workspace';
  const upcoming=el('section',null,cards);upcoming.className='card';el('h3','Aujourd’hui',upcoming);const todayBox=el('div',null,upcoming);el('p','Chargement…',todayBox);
- const todo=el('section',null,cards);todo.className='card';el('h3','Présences à vérifier',todo);const todoBox=el('div',null,todo);el('p','Chargement…',todoBox);
+ const todo=el('section',null,cards);todo.className='card';el('h3','Présences à vérifier',todo);const todoBox=el('div',null,todo);el('p','Chargement…',todoBox);void v835Preparation(panel,s,g);
  try{
   const day=v84Day(),from=v84Shift(day,-29),scope='space_id=eq.'+v743Id(s.id);
   const rows=(await v743Paged('sessions',scope+'&start_at=gte.'+v84Shift(from,-1)+'T00:00:00Z&start_at=lt.'+v84Shift(day,2)+'T00:00:00Z&select='+v84SessionFields,'start_at.asc,id.asc')).filter(r=>r.space_id===s.id&&v84Day(r.start_at)>=from&&v84Day(r.start_at)<=day&&r.status==='planned');
