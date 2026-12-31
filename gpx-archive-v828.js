@@ -11,7 +11,8 @@ function v828PathMatches(path,hash){
 function v828Missing(e){
  return e?.storageCode==='NoSuchKey'||e?.storageCode==='not_found'||e?.storageStatus===404||e?.httpStatus===404;
 }
-function v828Unavailable(e){return v828Missing(e)||e?.httpStatus===429||e?.httpStatus>=500||e instanceof TypeError;}
+function v828Denied(e){return [401,403].includes(e?.httpStatus)||[401,403].includes(e?.storageStatus)||/^(unauthorized|accessdenied|forbidden|invalidjwt|invalidtoken)$/i.test(e?.storageCode||'');}
+function v828Unavailable(e){return !v828Denied(e)&&(v828Missing(e)||[429,408].includes(e?.httpStatus)||[429,408].includes(e?.storageStatus)||e?.httpStatus>=500||e?.storageStatus>=500||e instanceof TypeError);}
 async function v828FallbackGet(path){
  const p=v828PathParts(path);if(!p)return null;
  const uid=session?.user?.id,epoch=v821Epoch,s=spaces.find(x=>x.id===p.space&&x.role==='admin'&&x.slug===$('space').value);
@@ -36,7 +37,7 @@ async function v828Archive(ctx,path,file,hash){
  ctx.check();
  if(stored){if(await v819Hash(new Uint8Array(await stored.arrayBuffer()))!==hash)throw Error('Intégrité de l’archive GPX non confirmée. Fichier conservé en réception.');ctx.check();return;}
  // Do not hide access/identity errors or an incompatible existing object.
- if(!v828Unavailable(readError))throw Error('Archivage GPX non confirmé : '+(uploadError?.message||readError?.message||'lecture impossible')+'. Fichier conservé en réception.');
+ if(v828Denied(uploadError)||!v828Unavailable(readError))throw Error('Archivage GPX non confirmé : '+(uploadError?.message||readError?.message||'lecture impossible')+'. Fichier conservé en réception.');
  try{
   const ok=await api('rpc/archive_gpx_fallback_v828','POST',{p_space_id:p.space,p_object_path:path,p_file_hash:hash});ctx.check();
   if(ok!==true)throw Error('Archivage de secours non confirmé.');
