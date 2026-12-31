@@ -37,21 +37,21 @@ function v820TrailOpenRecord(s,id){
 async function v815TrailLibrary(c,s,g){
  if(!v815TrailCanUse(s))throw Error('Accès non autorisé.');
  const user=session.user.id,live=()=>v743Live(s,g,user)&&v815TrailCanUse(s)&&current===v815TrailModule&&c.isConnected;
- const initial=v815TrailStart;v815TrailStart=null;
+ const initial=v815TrailStart;v815TrailStart=null;const handoff=typeof v833Take==='function'?v833Take(s,v815TrailModule):null;
  const intro=el('div',null,c);intro.className='v812-intro';el('strong','Mes binômes personnels',intro);el('p','Tes entraînements avec tes chiens, indépendamment des inscriptions et des forfaits élèves.',intro);
  const rows=await v743Paged('personal_training_records_v815','space_id=eq.'+v743Id(s.id)+'&select=*','training_date.desc,trail_number.desc,id.asc');
  if(!live())return;if(!Array.isArray(rows)||rows.some(r=>!v815TrailValid(s,r)))throw Error('Historique personnel incohérent.');
  const names=[...new Set([...v815DefaultDogs,...rows.map(r=>r.dog_name)])];
  const top=el('div',null,c);top.className='v812-actions';
  const editor=el('div',null,c);
- function edit(row={},initialDog=''){
+ function edit(row={},initialDog='',selection=null){
   editor.replaceChildren();const form=el('section',null,editor);form.className='card';el('h3',row.id?'Modifier ma piste':'Nouvelle piste personnelle',form);
   const own=select(form,'Mon propre binôme',[['','Choisir mon chien'],...names.map(n=>[n,'Stéphane · '+n]),['__other__','Autre chien']]);own.value=row.dog_name||initialDog||'';
   const custom=field(form,'Nom de l’autre chien');custom.maxLength=80;custom.parentElement.hidden=true;own.onchange=()=>{custom.parentElement.hidden=own.value!=='__other__';};
   const loc=field(form,'Lieu de la piste',row.location||'');loc.maxLength=240;
   const get=v825Form(form,trainingFields.filter(x=>x[0]!=='location'),{training_date:v82ParisToday(),trail_number:1,...row});get.inputs.location=loc;
   const editorLive=()=>live()&&form.isConnected;
-  const gp=gpxPanel(form,get.inputs,s,row,{personal:true,live:editorLive});
+  const gp=gpxPanel(form,get.inputs,s,row,{personal:true,live:editorLive,selection});
   async function saveTrail(openReport=false){const d=v815TrailData(get(),own.value==='__other__'?custom.value:own.value,loc.value),epoch=v821Epoch,reportLive=()=>session?.user?.id===user&&v821Epoch===epoch&&$('space').value===s.slug,popup=openReport?v827Popup():null;let committed=false;try{const saved=await v815TrailSave(s,row,d,gp,editorLive);committed=true;let reportError='';if(popup&&reportLive()){try{await printPedagogy(s,[saved],[],[],[],[],undefined,{personal:true,live:reportLive,popup});}catch(e){if(!popup.closed)popup.close();reportError=' Bilan à rouvrir : '+e.message;}}else if(popup&&!popup.closed)popup.close();if(editorLive()){await render();notice((saved.inboxCleanupErrors.length?'Piste personnelle enregistrée. Certains GPX restent en réception : '+saved.inboxCleanupErrors.join(' ; '):'Piste personnelle enregistrée. Aucun forfait ni présence modifié.')+reportError);}}catch(e){if(popup&&!popup.closed)popup.close();if(committed&&editorLive()){await render();notice('Piste enregistrée. Bilan à rouvrir : '+e.message);return;}throw e;}}button(form,'Enregistrer ma piste',()=>saveTrail());if(v827Owner(s))button(form,'Enregistrer et signer le bilan',()=>saveTrail(true));
   button(form,'Annuler',()=>editor.replaceChildren());
  }
@@ -60,7 +60,7 @@ async function v815TrailLibrary(c,s,g){
  button(top,'Piste avec Charlotte',()=>edit({},'Charlotte'));
  if(initial&&initial.space===s.id&&initial.user===user){
   if(initial.id){const target=rows.find(r=>r.id===initial.id);if(target){edit(target);editor.scrollIntoView({block:'start',behavior:'smooth'});}else el('p','Cette piste personnelle n’est plus disponible. Consulte l’historique.',editor);}
-  else edit({},initial.dog);
+  else edit({},initial.dog,handoff);
  }
  const report=el('section',null,c);report.className='card';el('h3','Historique de mes pistes',report);
  const filters=el('div',null,report);filters.className='v811-filters';

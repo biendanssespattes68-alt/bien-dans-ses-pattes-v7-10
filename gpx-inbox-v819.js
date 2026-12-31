@@ -126,9 +126,19 @@ async function v819Reception(c,s,g){
   if(!active())return;
   list.replaceChildren();el('h3',rows.length+' fichier(s) sauvegardé(s) en attente',list);
   if(!rows.length)el('p','Aucun fichier en attente dans cette structure.',list);
+  if(typeof v833Pairs==='function')for(const group of v833Pairs(rows)){
+   const pair=el('section',null,list);pair.className='card';const own=v833OwnDog(s,group);
+   el('strong','Paire GPX · '+group.name+' · '+v742Date(group.date),pair);
+   el('p',group.dog[0].file_name+' / '+group.runner[0].file_name,pair);
+   button(pair,own?'Préparer ma piste avec '+own:'Préparer cette paire',()=>{if(active())return v833Start(s,{dog:group.dog[0],runner:group.runner[0]},group);}).className='v812-primary';
+  }
   for(const row of rows){
    const card=el('div',null,list);card.className='card';
    el('strong',row.file_name,card);const kind=v819Kind(row.file_name);el('p',(kind==='dog'?'Binôme':kind==='runner'?'Traceur':'À identifier')+' · '+Math.ceil(row.byte_size/1024)+' Ko · sauvegardé le '+new Date(row.received_at).toLocaleString('fr-FR',{timeZone:'Europe/Paris'}),card);
+   if(typeof v833Start==='function'){
+    const parsedName=v821Name(row.file_name),side=select(card,'Type de tracé',[['','Choisir'],['dog','Binôme'],['runner','Traceur']]);side.value=parsedName?.kind||kind||'';
+    button(card,'Préparer une fiche avec ce GPX',()=>{if(!active())return;if(!side.value)throw Error('Choisis le type du GPX.');return v833Start(s,{[side.value]:row},parsedName);});
+   }
    button(card,'Voir les mesures',async()=>{const f=await v819File(s,row);const a=v819Parse(await f.text());if(active())el('p',Math.round(a.distance)+' m · '+(a.duration===null?'durée inconnue':formatGPXDuration(a.duration))+' · '+(Number.isFinite(a.start)?new Date(a.start).toLocaleString('fr-FR',{timeZone:'Europe/Paris'}):'Date inconnue'),card);});
    button(card,'Télécharger le GPX original',async()=>{const f=await v819File(s,row);if(!active())return;const u=URL.createObjectURL(f),a=el('a',null,card);a.href=u;a.download=f.name;a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);});
    button(card,'Retirer de la boîte',async()=>{if(!confirm('Retirer définitivement ce fichier en attente ? Les fiches déjà enregistrées ne sont pas modifiées.'))return;await v819Remove(s,row);if(live())await render();});
