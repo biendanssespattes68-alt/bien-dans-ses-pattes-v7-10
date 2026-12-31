@@ -56,6 +56,8 @@ function v833SamePayload(actual,expected){
 }
 // Retries after lost POST response use the same record ID; never overwrite a mismatch.
 async function v833SaveScheduled(payload,live){
+ // The existing database stores temperature at two decimals; compare the exact value sent.
+ if(typeof payload.temperature==='number'&&Number.isFinite(payload.temperature))payload={...payload,temperature:Math.sign(payload.temperature)*Math.round((Math.abs(payload.temperature)+Number.EPSILON)*100)/100};
  const query='training_records?id=eq.'+v743Id(payload.id)+'&participant_id=eq.'+v743Id(payload.participant_id);
  const check=rows=>Array.isArray(rows)&&rows.length===1&&v833SamePayload(rows[0],payload);
  if(!live())throw Error('Contexte GPX modifié.');
