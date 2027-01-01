@@ -1,6 +1,6 @@
 const {PGlite}=require('@electric-sql/pglite'),fs=require('node:fs'),assert=require('node:assert/strict');
 (async()=>{
-const db=new PGlite(),id=i=>'00000000-0000-4000-8000-00000000000'+i,owner='fd861b25-c47e-444a-adc3-4785d6c41d0b';
+const db=new PGlite(),id=i=>'00000000-0000-4000-8000-'+String(i).padStart(12,'0'),owner='fd861b25-c47e-444a-adc3-4785d6c41d0b';
 await db.exec(`
 create role anon;create role authenticated;create schema auth;
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
@@ -10,6 +10,9 @@ create table spaces(id uuid primary key,slug text);
 create table clients(id uuid primary key,space_id uuid,active bool,archived_at timestamptz,user_id uuid,firstname text,lastname text,email text);
 create table space_memberships(space_id uuid,user_id uuid,role text,active bool);
 create table dogs(id uuid primary key,client_id uuid,name text,active bool);
+create table session_participants(id uuid primary key,space_id uuid,client_id uuid,dog_id uuid,status text);
+create table training_records(id uuid primary key,participant_id uuid references session_participants(id),training_date date);
+grant select on session_participants,training_records to authenticated;
 create table report_signature_assets_v827(id uuid primary key,space_id uuid,owner_user_id uuid,png_base64 text);
 insert into auth.users values ('${owner}','owner@example.invalid'),('${id(2)}','pupil@example.invalid'),('${id(3)}','other@example.invalid');
 insert into spaces values ('${id(1)}','bdsp'),('${id(9)}','ucrpd');
@@ -20,6 +23,7 @@ insert into report_signature_assets_v827 values ('${id(8)}','${id(1)}','${owner}
 `);
 await db.exec(fs.readFileSync('database/v829_stages.sql','utf8'));
 await db.exec(fs.readFileSync('database/v830_stages_retroactive.sql','utf8'));
+await db.exec(fs.readFileSync('database/v845_stage_workflow.sql','utf8'));
 async function as(role,uid=''){await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[uid]);await db.exec('set role '+role);}
 await as('authenticated',owner);
 const stage=(await db.query("insert into stages_v829(space_id,title,start_at,end_at,location,capacity,published) values($1,'Stage fictif',now()+interval '1 day',now()+interval '2 days','Terrain',2,true) returning id,token",[id(1)])).rows[0];
@@ -71,5 +75,30 @@ await assert.rejects(db.query("select stage_certificate_sign_v830($1,'',$2)",[pu
 await as('authenticated',id(3));assert.equal((await db.query('select * from stage_documents_v829 where stage_id=$1',[past.id])).rows.length,0);
 await as('anon');assert.equal((await db.query('select * from stage_public_info_v829($1)',[past.token])).rows.length,0);
 await assert.rejects(manual('manual_self'),/permission denied/);
+// V8.45 isolated fixtures: future enrollment and exact stage track linking.
+await as('authenticated',owner);
+const future=(await db.query("insert into stages_v829(space_id,title,start_at,end_at,location,capacity) values($1,'Stage futur',now()+interval '3 days',now()+interval '4 days','Terrain',1) returning id",[id(1)])).rows[0].id;
+const enroll=(client,dog,st=future)=>db.query('select stage_admin_add_v845($1,$2,$3) as entry',[st,client,dog]);
+await assert.rejects(enroll(id(4),id(7)));
+const newEntry=(await enroll(id(4),id(6))).rows[0].entry;assert.equal((await enroll(id(4),id(6))).rows[0].entry,newEntry);
+const enrolled=(await db.query('select status,participant_source,recorded_by from stage_participants_v829 where id=$1',[newEntry])).rows[0];
+assert.deepEqual(enrolled,{status:'confirmed',participant_source:'manual_pupil',recorded_by:owner});
+await assert.rejects(enroll(id(5),id(7)),/complet/);
+await assert.rejects(enroll(id(4),id(6),past.id),/commencé/);
+await as('authenticated',id(2));await assert.rejects(enroll(id(4),id(6)),/non autorisé/);
+await as('anon');await assert.rejects(enroll(id(4),id(6)),/permission denied/);
+await db.exec('reset role');
+await db.query("insert into session_participants values ($1,$2,$3,$4,'present'),($5,$2,$6,$7,'present'),($8,$9,$3,$4,'present'),($10,$2,$3,$4,'absent')",[id(10),id(1),id(4),id(6),id(11),id(5),id(7),id(12),id(9),id(13)]);
+await db.query("insert into training_records values ($1,$2,(now() at time zone 'Europe/Paris')::date-8),($3,$4,(now() at time zone 'Europe/Paris')::date-8),($5,$2,(now() at time zone 'Europe/Paris')::date-20),($6,$7,(now() at time zone 'Europe/Paris')::date-8),($8,$9,(now() at time zone 'Europe/Paris')::date-8)",[id(20),id(10),id(21),id(11),id(22),id(23),id(12),id(24),id(13)]);
+const link=(track,ent=pupil,st=past.id,space=id(1))=>db.query('insert into stage_trails_v845(training_record_id,participant_id,stage_id,space_id) values($1,$2,$3,$4) returning training_record_id',[track,ent,st,space]);
+await as('authenticated',owner);
+for(const wrong of [21,22,23,24])await assert.rejects(link(id(wrong)),/row-level security/);
+await assert.rejects(link(id(20),newEntry,future),/row-level security/);
+assert.equal((await link(id(20))).rows[0].training_record_id,id(20));
+await assert.rejects(link(id(20)),/duplicate key/);
+await as('authenticated',id(2));assert.equal((await db.query('select * from stage_trails_v845')).rows.length,0);await assert.rejects(link(id(21)),/row-level security/);
+await as('anon');await assert.rejects(db.query('select * from stage_trails_v845'),/permission denied/);
+await as('authenticated',owner);assert.equal((await db.query('delete from stage_trails_v845 where training_record_id=$1 returning training_record_id',[id(20)])).rows.length,1);assert.equal((await db.query('select * from training_records where id=$1',[id(20)])).rows.length,1);
+console.log('PASS V8.45: inscription anticipée idempotente et capacité, isolation, liaison exacte binôme/date/présence, conservation piste.');
 await db.close();console.log('PASS external link, consent, idempotency, pupil without re-registration, RLS isolation, confirmed presence, signed snapshot; retrospective registration, real signature date, certificate-only, isolated RLS and capacity.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

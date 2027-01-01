@@ -14,8 +14,12 @@ const root=path.resolve(__dirname,'..'),sid='00000000-0000-4000-8000-00000000000
   },{sid,rid,cid,did,pid});
   const app=fs.readFileSync(path.join(root,'app.js'),'utf8');const helpers=['function el(','function button(','function notice(','function field(','function select(','function formFields('].map(x=>app.slice(app.indexOf(x),app.indexOf('\n',app.indexOf(x)))).join('\n');
   await page.addScriptTag({content:helpers+'\n'+app.slice(app.indexOf('function normSearch('),app.indexOf('function parseGPX('))});
-  for(const f of ['student-v742.js','dossier-v743.js','afc-v814.js','ami-dossier-v832.js','progression-v82.js'])await page.addScriptTag({path:path.join(root,f)});
+  for(const f of ['student-v742.js','dossier-v743.js','afc-v814.js','ami-dossier-v832.js','workflows-v845.js','progression-v82.js'])await page.addScriptTag({path:path.join(root,f)});
   await page.evaluate(()=>v82AmiExams($('content'),space,generation));
+  await page.getByText('Dossier AFC à assembler / transmettre',{exact:true}).waitFor();
+  await page.getByLabel('État de préparation AFC').selectOption('ready');await page.getByText('Aucun dossier correspondant.').waitFor();await page.getByLabel('État de préparation AFC').selectOption('assemble');
+  await page.getByRole('button',{name:'Déclarer la transmission réelle'}).click();const transmission=page.locator('.v82-exam-form');assert.equal(await transmission.getByLabel('Suivi de reconnaissance').inputValue(),'submitted');assert.equal(await transmission.getByLabel('Date de transmission AMI / AFC').inputValue(),'');
+  await transmission.getByRole('button',{name:'Enregistrer le dossier AMI'}).click();await page.waitForFunction(()=>document.querySelector('.notice').textContent.includes('date réelle de transmission'));assert.equal(await page.evaluate(()=>writes.length),0);await transmission.getByRole('button',{name:'Fermer',exact:true}).click();
   await page.getByRole('button',{name:'Nouvel examen AMI',exact:true}).click();const form=page.locator('.v82-exam-form');await form.waitFor({timeout:5000});assert.ok(await form.locator('select').count()>=3,'Formulaire incomplet : '+await page.locator('.notice').textContent());
   const selectByPrefix=label=>form.locator('label').filter({hasText:new RegExp('^'+label)}).locator('select');
   await selectByPrefix('Conducteur').selectOption(cid);await selectByPrefix('Chien').selectOption(did);await form.getByText('000000000000001',{exact:true}).waitFor();
@@ -28,6 +32,7 @@ const root=path.resolve(__dirname,'..'),sid='00000000-0000-4000-8000-00000000000
   const grid=page.getByLabel('Grille officielle AMI remplie (PDF)',{exact:true}),proof=page.getByLabel('Carte ou justificatif d’adhésion AFC (PDF)',{exact:true});
   const zipButton=page.getByRole('button',{name:'Télécharger le dossier complet (ZIP)',exact:true});await zipButton.click();await page.waitForFunction(()=>document.querySelector('.notice').textContent.includes('choisir un PDF valide'));
   await grid.setInputFiles({name:'grille.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\nFAUSSE GRILLE\n%%EOF')});await proof.setInputFiles({name:'preuve.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\nFAUX JUSTIFICATIF\n%%EOF')});
+  await page.getByText(/2\/2 PDF originaux sélectionnés/).waitFor();
   const [zip]=await Promise.all([page.waitForEvent('download'),zipButton.click()]);assert.equal(zip.suggestedFilename(),'Dossier-AFC-MT3-2026-01-03.zip');const zipBytes=fs.readFileSync(await zip.path());assert.equal(zipBytes.readUInt32LE(0),0x04034b50);assert.equal(zipBytes.readUInt16LE(zipBytes.length-12),3);
   await page.getByText(/Dossier complet téléchargé : 3 PDF/).waitFor();assert.equal(await page.evaluate(()=>writes.length),1);assert.deepEqual(errors,[]);
   // Responsive: the new UI stays within the viewport.

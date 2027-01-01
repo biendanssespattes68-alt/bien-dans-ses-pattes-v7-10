@@ -95,6 +95,8 @@ function v832Dossier(parent,s,row,live){
  el('p','La fiche du binôme est générée avec les informations enregistrées. Joins les deux PDF originaux de ce même examen. Le ZIP reste sur ton appareil : aucun envoi ni changement de statut automatique.',box);
  const grid=field(box,'Grille officielle AMI remplie (PDF)','','file');grid.accept='application/pdf,.pdf';
  const proof=field(box,'Carte ou justificatif d’adhésion AFC (PDF)','','file');proof.accept='application/pdf,.pdf';
+ const parts=el('p','0/2 PDF originaux sélectionnés sur cet appareil.',box);parts.setAttribute('role','status');
+ grid.onchange=proof.onchange=()=>{parts.textContent=Number(!!grid.files?.length)+Number(!!proof.files?.length)+'/2 PDF originaux sélectionnés sur cet appareil · contrôle au téléchargement.';};
  const active=()=>live()&&box.isConnected&&v832CanUse(s);
  async function load(){return v832Load(s,row.id,active);}
  button(box,'Télécharger la fiche binôme (PDF)',async()=>{const x=await load();v832Check(active);v832Download(new Blob([v832Cover(x)],{type:'application/pdf'}),'Fiche-binome-'+x.r.level+'-'+x.r.exam_date+'.pdf');});
