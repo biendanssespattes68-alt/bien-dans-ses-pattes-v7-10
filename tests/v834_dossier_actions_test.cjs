@@ -9,6 +9,15 @@ vm.createContext(box);vm.runInContext(fs.readFileSync('dossier-actions-v834.js',
 const run=(code,vars={})=>{Object.assign(box,{s,c,d,other,ctx,serv,...vars});return vm.runInContext(code,box);};
 (async()=>{
  assert.equal(run('v834CanEdit(ctx,c)'),true);assert.equal(run('v834CanEdit(ctx,other)'),false);
+ box.v84CanAssociate=(r,p,cl)=>r.status==='planned'&&p.status==='confirmed'&&!p.dog_id&&p.session_deducted===false&&cl.active;
+ const se={id:uuid(20),space_id:s.id,status:'planned',source:'manual'},p={id:uuid(21),client_id:c.id,space_id:s.id,session_id:se.id,status:'confirmed',session_deducted:false,dog_id:null};
+ const ap={upcoming:[{p,session:se},{p:{...p,status:'cancelled'},session:se},{p:{...p,dog_id:d.id},session:se},{p,session:{...se,source:'pedagogy_v825'}},{p:{...p,space_id:other.space_id},session:se}]};
+ const needs=(dogs,appointments)=>JSON.parse(run('JSON.stringify(v837DossierNeeds(ctx,c,dogsInput,appointmentsInput))',{dogsInput:dogs,appointmentsInput:appointments}));
+ assert.deepEqual(needs([],ap),{needsDog:true,hasDog:false,missing:1});
+ assert.deepEqual(needs([d],ap),{needsDog:false,hasDog:true,missing:1});
+ assert.deepEqual(needs(null,ap),{needsDog:false,hasDog:false,missing:1});
+ assert.deepEqual(needs([{...d,client_id:other.id}],null),{needsDog:true,hasDog:false,missing:0});
+ live=false;assert.deepEqual(needs([],ap),{needsDog:false,hasDog:false,missing:0});live=true;
  assert.throws(()=>run('v834DogDraft({name:"",birth_date:"2026-01-01"})'),/nom/);
  assert.throws(()=>run('v834DogDraft({name:"Alpha",birth_date:"2027-01-01"})'),/naissance/);
  assert.throws(()=>run('v834PassDraft(s,c,serv,"",d.id)'),/prix/);
