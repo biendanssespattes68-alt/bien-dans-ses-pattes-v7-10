@@ -73,7 +73,7 @@ async function v821Assign(ctx,p){
  const query='training_records?id=eq.'+id+'&select=id,participant_id,training_date,gpx_dog_path,gpx_runner_path';
  const exact=r=>r?.id===id&&r.participant_id===participant&&r.training_date===group.date&&r.gpx_dog_path===dp&&r.gpx_runner_path===rp;
  let rows=await api(query);ctx.check();
- if(rows.length&&!exact(rows[0]))throw Error('Piste déjà identifiée autrement. Vérification manuelle requise.');
+ if(!Array.isArray(rows)||rows.length>1||rows.length&&!exact(rows[0]))throw Error('Piste déjà identifiée autrement. Vérification manuelle requise.');
  if(!rows.length){
   // Do not guess numbering or overwrite existing/manual records.
   const day=await api('training_records?participant_id=eq.'+participant+'&training_date=eq.'+group.date+'&select=id&limit=1');ctx.check();
@@ -87,8 +87,10 @@ async function v821Assign(ctx,p){
   ctx.check();rows=await api(query);ctx.check();
  }
  if(rows.length!==1||!exact(rows[0]))throw Error('Fiche pédagogique non confirmée. GPX conservés.');
- // Retain original inbox files until the corresponding row is verified.
- for(const [path,row] of [[dp,dr],[rp,rr]]){const blob=await gpxStorage(path,'GET');ctx.check();if(await v819Hash(new Uint8Array(await blob.arrayBuffer()))!==row.file_hash)throw Error('Archive GPX non confirmée. Fichiers conservés.');}
+ // An exact existing record can outlive its Storage object. Re-imported originals
+ // repair only a positively identified missing archive, without a new record.
+ // Both archives must verify before either inbox original can be removed.
+ for(const [path,row,file] of [[dp,dr,df],[rp,rr,rf]]){await v844EnsureArchive(ctx,path,file,row.file_hash);ctx.check();}
  await v819Remove(ctx.s,dr);ctx.check();await v819Remove(ctx.s,rr);return true;
 }
 async function v821Process(s,auto){
@@ -103,4 +105,4 @@ async function v821Process(s,auto){
  }
  return {done,errors};
 }
-function v821ProcessMessage(r){return r.done+' fiche(s) GPX affectée(s). Les fichiers non reconnus ou ambigus restent en réception.'+(r.errors.length?' '+r.errors.join(' ; '):'');}
+function v821ProcessMessage(r){return r.done+' fiche(s) GPX confirmée(s). Les fichiers non reconnus ou ambigus restent en réception.'+(r.errors.length?' '+r.errors.join(' ; '):'');}

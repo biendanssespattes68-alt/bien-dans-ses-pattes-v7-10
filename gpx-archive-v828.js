@@ -46,3 +46,32 @@ async function v828Archive(ctx,path,file,hash){
   ctx.check();
  }catch(e){ctx.check();throw Error('Archivage GPX non confirmé : '+(uploadError?.message||readError?.message||'stockage indisponible')+' · '+e.message+'. Fichier conservé en réception.');}
 }
+
+// V8.44: distinguish a missing Storage object from an unrelated REST 404.
+function v844MissingObject(e){
+ if(!e||v828Denied(e))return false;
+ return e.storageStatus===404||['NoSuchKey','not_found'].includes(e.storageCode)||
+  (e.httpStatus===404&&Object.hasOwn(e,'storageStatus')&&!Number.isFinite(e.storageStatus)&&!e.storageCode);
+}
+function v844StoredIssue(e){
+ if(v844MissingObject(e))return 'original absent du stockage. Réimporte le GPX original dans le champ correspondant, puis enregistre la fiche.';
+ if(v828Denied(e))return 'accès refusé. Vérifie la connexion et les droits de la structure.';
+ return 'lecture non confirmée. Réessaie sans modifier la fiche. '+(e?.message||'');
+}
+// Repair only the deterministic path already confirmed by the matching record.
+// Never overwrite a conflicting object, repair a denied read, or remove the inbox original here.
+async function v844EnsureArchive(ctx,path,file,hash){
+ ctx.check();const p=v828PathParts(path);
+ if(!p||p.space!==ctx.s.id||!v828PathMatches(path,hash)||(p.personal&&!v815TrailCanUse(ctx.s)))throw Error('Chemin d’archive GPX hors périmètre.');
+ let blob;
+ try{blob=await gpxStorage(path,'GET');}
+ catch(e){
+  ctx.check();
+  if(!v844MissingObject(e))throw e;
+  await v828Archive(ctx,path,file,hash);ctx.check();
+  blob=await gpxStorage(path,'GET');
+ }
+ ctx.check();
+ const actual=await v819Hash(new Uint8Array(await blob.arrayBuffer()));ctx.check();
+ if(actual!==hash)throw Error('Archive GPX non confirmée. Fichiers conservés.');
+}
