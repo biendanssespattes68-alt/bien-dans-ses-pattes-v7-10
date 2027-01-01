@@ -1,7 +1,7 @@
 'use strict';
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const root=path.resolve(__dirname,'..'),id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
-const sid=id(1),oid=id(2),a=id(3),b=id(4),c=id(5),dog=id(6),party=id(7),se=id(8),foreignDog=id(9),foreignSe=id(10);
+const sid=id(1),oid=id(2),a=id(3),b=id(4),c=id(5),dog=id(6),party=id(7),se=id(8),foreignDog=id(9),foreignSe=id(10),third=id(13);
 const owner=fs.readFileSync(path.join(root,'dossier-v743.js'),'utf8').match(/const v743Owner='([^']+)'/)[1];
 const clients=[{id:a,space_id:sid,firstname:'Élodie',lastname:'Test',active:true},{id:b,space_id:sid,firstname:'Marc',lastname:'Test',active:true},{id:c,space_id:oid,firstname:'AUTRE STRUCTURE',active:true}];
 const dogs=[{id:dog,client_id:a,name:'Théa',breed:'Berger',active:true},{id:foreignDog,client_id:c,name:'CHIEN INTERDIT',active:true}];
@@ -15,8 +15,8 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
  await page.route('**/*',async route=>{
   const u=new URL(route.request().url());if(u.origin===origin)return route.continue();const table=u.pathname.split('/').pop(),q=u.searchParams,method=route.request().method();let value;
   if(u.pathname==='/auth/v1/token')value={access_token:'fictitious',refresh_token:'fictitious',expires_in:3600,user:{id:owner}};
-  else if(table==='space_memberships')value=[{space_id:sid,role:'admin'},{space_id:oid,role:'admin'}];
-  else if(table==='spaces')value=[{id:sid,slug:'bdsp',name:'Bien dans ses pattes'},{id:oid,slug:'ucrpd',name:'UCRPD Grand Est'}];
+  else if(table==='space_memberships')value=[{space_id:sid,role:'admin'},{space_id:oid,role:'admin'},{space_id:third,role:'admin'}];
+  else if(table==='spaces')value=[{id:sid,slug:'bdsp',name:'Bien dans ses pattes'},{id:oid,slug:'ucrpd',name:'UCRPD Grand Est'},{id:third,slug:'tcec',name:'TCEC Altkirch'}];
   else if(table==='get_dashboard_stats')value={active_clients:2,active_dogs:1,upcoming_sessions:1};
   else if(['clients','dogs','sessions','session_participants'].includes(table)){
    if(method!=='GET')writes.push(table);
@@ -108,6 +108,17 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
  assert.equal(await page.locator('body').getAttribute('data-v839-density'),'compact');assert.equal(await page.evaluate(()=>localStorage.getItem('interface-density-v839')),'compact');
  await page.locator('#space').selectOption('ucrpd');await page.waitForFunction(()=>document.body.dataset.structure==='ucrpd');assert.equal(await page.locator('body').getAttribute('data-v839-density'),'compact');assert.equal(await page.locator('body').evaluate(b=>getComputedStyle(b).getPropertyValue('--brand-action').trim()),'#244d79');await page.locator('#nav').getByRole('button',{name:'Adhérents et chiens'}).click();await page.getByText('Chiens : CHIEN INTERDIT',{exact:true}).waitFor();assert.equal(await search.inputValue(),'');assert.equal(await page.getByText('Élodie Test',{exact:true}).count(),0);assert.equal(await prep.count(),0);assert.equal(await workbench.count(),0);assert.equal(writes.length,0);assert.deepEqual(errors,[]);
  assert.ok(queries.some(x=>x.table==='dogs'&&x.client?.includes(a)&&x.client?.includes(b)&&!x.client?.includes(c)));assert.ok(queries.some(x=>x.table==='sessions'&&x.space==='eq.'+sid));
+ // TCEC has its own orange palette, distinct from BDSP copper and UCRPD blue.
+ await page.locator('#space').selectOption('tcec');await page.waitForFunction(()=>document.body.dataset.structure==='tcec');
+ assert.equal(await page.locator('body').evaluate(b=>getComputedStyle(b).getPropertyValue('--brand-start').trim()),'#ff8500');
+ assert.equal(await page.locator('body').evaluate(b=>getComputedStyle(b).getPropertyValue('--brand-action').trim()),'#a94c00');
+ assert.equal(await page.locator('header').evaluate(h=>getComputedStyle(h).color),'rgb(35, 23, 14)');
+ assert.ok((await page.locator('header').evaluate(h=>getComputedStyle(h).backgroundImage)).includes('rgb(255, 133, 0)'));
+ await page.locator('#theme').click();assert.equal(await page.locator('body').getAttribute('data-theme'),'dark');
+ assert.equal(await page.locator('body').evaluate(b=>getComputedStyle(b).getPropertyValue('--accent').trim()),'#ffab50');
+ assert.equal(await page.locator('header').evaluate(h=>getComputedStyle(h).color),'rgb(255, 255, 255)');
+ await page.locator('#theme').click();assert.equal(await page.locator('body').getAttribute('data-theme'),'light');
+ assert.equal(await page.locator('body').getAttribute('data-v839-density'),'compact');assert.equal(writes.length,0);assert.deepEqual(errors,[]);
  // Persisted on the device across a full reload, independent of the selected structure.
  await page.reload();await page.waitForFunction(()=>document.body.dataset.v839Density==='compact');
  assert.equal(await page.locator('body').getAttribute('data-v839-density'),'compact');
