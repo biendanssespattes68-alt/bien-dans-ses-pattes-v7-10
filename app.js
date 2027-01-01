@@ -123,6 +123,7 @@ async function loadTracks(){
  finally{
   if(live()){
    loading=false;retry.disabled=false;retry.hidden=!failed;status.replaceChildren();
+   if(!failed&&!options.selection&&Object.values(paths).some(Boolean)&&!Object.keys(files).length)messages.splice(0,messages.length,'GPX enregistrés chargés.');
    for(const m of messages)el('p',m,status);
    draw();
   }
