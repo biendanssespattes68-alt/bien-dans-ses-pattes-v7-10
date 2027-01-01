@@ -79,15 +79,16 @@ async function v84Terrain(c,s,g){
  const recoveryText=el('p','',recovery);recoveryText.setAttribute('role','status');
  button(recovery,'Vérifier la séance sans renvoyer',()=>load());
  const drafts=v842DraftBook();let seq=0,detailSeq=0,loadSeq=0,renderedId=null,blocked=false,refreshing=false;
- const requireReview=message=>{if(!live())return;blocked=true;recovery.hidden=false;recoveryText.textContent=message;
+ const requireReview=message=>{if(!live())return;blocked=true;detail.dataset.v842Blocked='true';recovery.hidden=false;recoveryText.textContent=message;
   for(const b of detail.querySelectorAll('button'))b.disabled=true;
+  recovery.scrollIntoView({block:'nearest',behavior:'auto'});
  };
  detail.addEventListener('click',e=>{if(blocked&&e.target.closest?.('button')){e.preventDefault();e.stopImmediatePropagation();notice('Vérifie d’abord la séance sans renvoyer.');}},true);
  const chooseDay=async day=>{if(!live())return;state.past=false;state.day=day;date.value=day;state.id=null;await list();};
  button(nav,"Aujourd’hui",()=>chooseDay(today));button(nav,'Demain',()=>chooseDay(v84Shift(today,1)));button(nav,'7 prochains jours',()=>chooseDay(''));button(nav,'Séances à régulariser (30 jours)',async()=>{if(!live())return;state.past=true;state.day='';date.value='';state.id=null;await list();});
  date.onchange=()=>{if(!busy)void chooseDay(date.value).catch(e=>{if(live())notice(e.message)});else date.value=state.day;};
  async function list(){
-  const mine=++seq;++detailSeq;++loadSeq;renderedId=null;blocked=false;refreshing=false;recovery.hidden=true;detail.hidden=false;picker.replaceChildren();detail.replaceChildren();el('p','Chargement des séances…',picker);
+  const mine=++seq;++detailSeq;++loadSeq;renderedId=null;blocked=false;delete detail.dataset.v842Blocked;refreshing=false;recovery.hidden=true;detail.hidden=false;picker.replaceChildren();detail.replaceChildren();el('p','Chargement des séances…',picker);
   const from=state.past?v84Shift(today,-29):state.day||today,to=state.past?today:state.day||v84Shift(today,6);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(from))throw Error('Date invalide.');
   const scope='space_id=eq.'+v743Id(s.id),lo=v84Shift(from,-1)+'T00:00:00Z',hi=v84Shift(to,2)+'T00:00:00Z';
@@ -122,7 +123,7 @@ async function v84Terrain(c,s,g){
   try{data=await v84LoadDetail(s,id);}
   catch(e){if(stillLoading()){refreshing=false;requireReview('Séance non actualisée. Saisies présentes conservées dans cet écran ; vérifie la connexion et relance la lecture.');}throw e;}
   if(!stillLoading())return;
-  const mine=++detailSeq;renderedId=id;blocked=false;refreshing=false;recovery.hidden=true;detail.hidden=false;
+  const mine=++detailSeq;renderedId=id;blocked=false;delete detail.dataset.v842Blocked;refreshing=false;recovery.hidden=true;detail.hidden=false;
   const active=()=>live()&&state.id===id&&detailSeq===mine&&!blocked&&!refreshing;
   const r=data.r;
   detail.replaceChildren();const head=el('div',null,detail);head.className='card v84-heading';
