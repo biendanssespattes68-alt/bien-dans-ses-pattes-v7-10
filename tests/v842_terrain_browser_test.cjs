@@ -55,6 +55,7 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
  assert.equal(await form.getByRole('button',{name:'Enregistrer la piste'}).isDisabled(),true);
  assert.equal(await page.locator('.v84-sessions button').first().isDisabled(),true);assert.equal(writes.length,0);
  await recovery.getByRole('button',{name:'Réessayer la liste des séances'}).click();
+ await recovery.getByText(/Liste des séances non actualisée/).waitFor();
  assert.equal(await notes.inputValue(),'Observation fictive');assert.equal(writes.length,0);
  failRead=false;await recovery.getByRole('button',{name:'Réessayer la liste des séances'}).click();
  await page.getByText('Aucune séance pour cette période.',{exact:true}).waitFor();await recovery.waitFor({state:'hidden'});assert.equal(await form.count(),0);
