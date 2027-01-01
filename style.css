@@ -573,3 +573,14 @@ body[data-theme=dark] .v841-badge[data-state=sent]{background:#203c30;color:#bce
 body[data-theme=dark] .v841-badge[data-state=late],body[data-theme=dark] .v841-badge[data-state=check]{background:#3d3320;color:#ffdf9a}
 body[data-theme=dark] .v841-badge[data-state=failed]{background:#51262a;color:#ffd2d2}
 @media(max-width:480px){.v841-controls{grid-template-columns:1fr}.v841-filters{grid-template-columns:1fr}.v841-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* V8.42 — explicit connection state and recovery without silent retries. */
+#v842-network,.v842-recovery{border:1px solid #d5a042;background:#fff1d2;color:#694307;border-radius:12px;padding:12px 14px;margin:10px 0}
+#v842-network p,.v842-recovery p{margin:0 0 6px;line-height:1.45;overflow-wrap:anywhere}
+#v842-network[data-state=restored]{background:#e2f1e7;color:#23513a;border-color:#87b69a}
+body[data-theme=dark] #v842-network,body[data-theme=dark] .v842-recovery{background:#3d3320;color:#ffdf9a;border-color:#bc8a40}
+body[data-theme=dark] #v842-network[data-state=restored]{background:#203c30;color:#bce9c9;border-color:#599577}
+#v842-network button,.v842-recovery button{min-height:44px;margin:4px 0;white-space:normal}
+.v842-draft{font-size:.85rem;color:var(--deep);line-height:1.4}
+.v842-conflict{border-left:3px solid #d5a042;padding-left:9px;font-weight:600;overflow-wrap:anywhere}
+@media(max-width:700px){#v842-network button,.v842-recovery button{width:100%;text-align:left}}
