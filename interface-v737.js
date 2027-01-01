@@ -4,9 +4,10 @@
  const mobile=window.matchMedia('(max-width:700px)');
  const backdrop=document.createElement('div');backdrop.id='v838-menu-backdrop';backdrop.hidden=true;backdrop.setAttribute('aria-hidden','true');document.body.append(backdrop);
  let expanded=false;const actions=document.createElement('div');actions.id='mobile-actions';actions.hidden=true;const exit=document.createElement('button');exit.type='button';exit.textContent='Déconnexion';exit.onclick=()=>{menu(false);document.getElementById('logout').click()};actions.append(exit);document.body.append(actions);
- function apply(dark){document.body.dataset.theme=dark?'dark':'light';theme.textContent=dark?'☀':'☾';theme.title=dark?'Mode clair':'Mode sombre';theme.setAttribute('aria-label',theme.title);theme.setAttribute('aria-pressed',String(dark));}
- try{apply(localStorage.getItem('interface-theme')==='dark')}catch{apply(false)}
- theme.onclick=()=>{const dark=document.body.dataset.theme!=='dark';apply(dark);try{localStorage.setItem('interface-theme',dark?'dark':'light')}catch{}};
+ const openAppearance=v839SetupAppearance(theme);
+ const appearance=document.createElement('button');appearance.type='button';appearance.textContent='Apparence';appearance.setAttribute('aria-haspopup','dialog');
+ appearance.onclick=()=>{menu(false);openAppearance(bar.querySelector('[data-menu]'))};
+ actions.prepend(appearance);
  function menu(open,restoreFocus=false){const wasOpen=expanded;expanded=open&&mobile.matches;open=expanded;document.body.classList.toggle('mobile-menu-open',open);const b=bar.querySelector('[data-menu]');if(b){b.setAttribute('aria-expanded',String(open));b.lastElementChild.textContent=open?'Fermer':'Menu';b.firstElementChild.textContent=open?'×':'☰';}const actions=document.getElementById('mobile-actions');if(actions)actions.hidden=!open;backdrop.hidden=!open;
  if(wasOpen&&!open){const input=source.querySelector('#v838-nav-query');if(input?.value){input.value='';input.dispatchEvent(new Event('input',{bubbles:true}));}if(restoreFocus&&mobile.matches)b?.focus({preventScroll:true});}
  if(open&&!wasOpen)source.scrollTop=0;
