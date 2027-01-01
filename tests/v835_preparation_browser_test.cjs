@@ -42,6 +42,27 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
  await page.locator('#theme').click();assert.equal(await page.locator('body').getAttribute('data-theme'),'dark');
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  await page.locator('#theme').click();
+ // V8.39 — appearance settings are local and separate from the workbench's shortcut order.
+ const appearanceDialog=page.getByRole('dialog',{name:'Personnaliser l’apparence'}),appearanceMenu=page.locator('#mobile-nav [data-menu]');
+ await appearanceMenu.click();await page.locator('#mobile-actions').getByRole('button',{name:'Apparence',exact:true}).click();
+ await appearanceDialog.waitFor();assert.equal(await appearanceMenu.getAttribute('aria-expanded'),'false');
+ const brand=await page.locator('body').evaluate(b=>getComputedStyle(b).getPropertyValue('--brand-action').trim());
+ assert.equal(brand,'#954413');
+ await appearanceDialog.getByRole('radio',{name:/Terrain/}).check();
+ assert.equal(await page.locator('body').getAttribute('data-v839-density'),'terrain');
+ assert.equal(await page.evaluate(()=>localStorage.getItem('interface-density-v839')),'terrain');
+ assert.ok(await page.locator('#content .v836-actions button').first().evaluate(b=>b.getBoundingClientRect().height>=90));
+ await appearanceDialog.getByRole('radio',{name:'Sombre',exact:true}).check();
+ assert.equal(await page.locator('body').getAttribute('data-theme'),'dark');
+ await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});await appearanceDialog.getByRole('radio',{name:'Auto',exact:true}).check();
+ assert.equal(await page.locator('body').getAttribute('data-theme'),'light');await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
+ await page.waitForFunction(()=>document.body.dataset.theme==='dark');
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+ await appearanceDialog.getByRole('button',{name:'Fermer l’apparence'}).click();await page.waitForFunction(()=>document.activeElement?.hasAttribute('data-menu'));
+ await appearanceMenu.click();await page.locator('#mobile-actions').getByRole('button',{name:'Apparence',exact:true}).click();assert.equal(await appearanceDialog.getByRole('radio',{name:/Terrain/}).isChecked(),true);assert.equal(await appearanceDialog.getByRole('radio',{name:'Auto',exact:true}).isChecked(),true);
+ await appearanceDialog.getByRole('button',{name:'Réinitialiser'}).click();
+ assert.equal(await page.locator('body').getAttribute('data-theme'),'light');assert.equal(await page.locator('body').getAttribute('data-v839-density'),'signature');
+ await appearanceDialog.getByRole('button',{name:'Fermer l’apparence'}).click();assert.equal((await order())[2],'gpx');assert.equal(writes.length,0);
  const prep=page.locator('.v835-preparation');await prep.getByText('Marc Test',{exact:true}).waitFor();await prep.getByText('Chien non associé',{exact:true}).waitFor();await prep.getByText('4 places réservées pour 1 conducteur (simulation)',{exact:true}).waitFor();await prep.getByText('1 inscription(s) interne(s)',{exact:true}).waitFor();assert.equal(await prep.getByText('SÉANCE INTERDITE',{exact:true}).count(),0);
  await prep.getByRole('button',{name:'Ouvrir la fiche de Marc Test'}).click();await page.locator('.v743-dossier-header').getByRole('heading',{name:'Marc Test',exact:true}).waitFor();await page.getByText('Fiche complète chargée',{exact:false}).waitFor();
  const alert=page.locator('.v836-dossier-alert');await alert.getByText('Aucun chien actif · 1 inscription(s) sans chien associé').waitFor();
@@ -83,7 +104,12 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  await page.setViewportSize({width:1280,height:850});
  await page.locator('#nav').getByRole('button',{name:'Tableau de bord',exact:true}).click();await workbench.waitFor();assert.equal((await order())[2],'gpx');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
- await page.locator('#space').selectOption('ucrpd');await page.locator('#nav').getByRole('button',{name:'Adhérents et chiens'}).click();await page.getByText('Chiens : CHIEN INTERDIT',{exact:true}).waitFor();assert.equal(await search.inputValue(),'');assert.equal(await page.getByText('Élodie Test',{exact:true}).count(),0);assert.equal(await prep.count(),0);assert.equal(await workbench.count(),0);assert.equal(writes.length,0);assert.deepEqual(errors,[]);
+ await page.locator('#v839-appearance-open').click();await appearanceDialog.getByRole('radio',{name:/Compact/}).check();await appearanceDialog.getByRole('button',{name:'Fermer l’apparence'}).click();
+ assert.equal(await page.locator('body').getAttribute('data-v839-density'),'compact');assert.equal(await page.evaluate(()=>localStorage.getItem('interface-density-v839')),'compact');
+ await page.locator('#space').selectOption('ucrpd');await page.waitForFunction(()=>document.body.dataset.structure==='ucrpd');assert.equal(await page.locator('body').getAttribute('data-v839-density'),'compact');assert.equal(await page.locator('body').evaluate(b=>getComputedStyle(b).getPropertyValue('--brand-action').trim()),'#244d79');await page.locator('#nav').getByRole('button',{name:'Adhérents et chiens'}).click();await page.getByText('Chiens : CHIEN INTERDIT',{exact:true}).waitFor();assert.equal(await search.inputValue(),'');assert.equal(await page.getByText('Élodie Test',{exact:true}).count(),0);assert.equal(await prep.count(),0);assert.equal(await workbench.count(),0);assert.equal(writes.length,0);assert.deepEqual(errors,[]);
  assert.ok(queries.some(x=>x.table==='dogs'&&x.client?.includes(a)&&x.client?.includes(b)&&!x.client?.includes(c)));assert.ok(queries.some(x=>x.table==='sessions'&&x.space==='eq.'+sid));
- console.log('PASS : accueil personnalisé, préférences, thème sombre, choix des rubriques, retour au dossier exact, recherche et préparation, structures distinctes, aucun changement de donnée, mobile et ordinateur.');
+ // Persisted on the device across a full reload, independent of the selected structure.
+ await page.reload();await page.waitForFunction(()=>document.body.dataset.v839Density==='compact');
+ assert.equal(await page.locator('body').getAttribute('data-v839-density'),'compact');
+ console.log('PASS : apparence personnalisée, accueil personnalisé, préférences, thème sombre, choix des rubriques, retour au dossier exact, recherche et préparation, structures distinctes, aucun changement de donnée, mobile et ordinateur.');
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}})().catch(e=>{console.error(e);process.exitCode=1;});
