@@ -103,10 +103,11 @@ async function v743OpenDossier(s,clientId,origin='directory'){
  const certificates=origin==='certificates'&&typeof v86CertModule!=='undefined'&&current===v86CertModule&&v86CanUse(s);
  const organigramme=origin==='organigramme'&&current==='Organigramme'&&s.slug==='bdsp'&&typeof v817OrgCanUse==='function'&&v817OrgCanUse(s);
  const preparation=origin==='preparation'&&current===modules[0]&&v84CanUse(s);
- const user=session?.user?.id;if(!user||s.role!=='admin'||$('space').value!==s.slug||(!terrain&&!certificates&&!organigramme&&!preparation&&(origin!=='directory'||current!==modules[1]))||!spaces.some(x=>x.id===s.id&&x.slug===s.slug&&x.role==='admin')){notice('Accès à la fiche non autorisé.');return;}
+ const audit=origin==='audit'&&current===modules[0]&&v840CanUse(s);
+ const user=session?.user?.id;if(!user||s.role!=='admin'||$('space').value!==s.slug||(!terrain&&!certificates&&!organigramme&&!preparation&&!audit&&(origin!=='directory'||current!==modules[1]))||!spaces.some(x=>x.id===s.id&&x.slug===s.slug&&x.role==='admin')){notice('Accès à la fiche non autorisé.');return;}
  if(typeof v8ReleasePhotos==='function')v8ReleasePhotos();
  const c=$('content'),navigation=v836DossierEntry(s,clientId,origin,c),g=++generation,ctx={s,g,user,failed:0,live:()=>v743Live(s,g,user),reopen:()=>v743OpenDossier(s,clientId,origin)};c.replaceChildren();
- const head=el('div',null,c);head.className='v743-dossier-header';const controls=el('div',null,head);controls.className='v743-controls';button(controls,terrain?'← Retour à la séance':certificates?'← Retour aux certificats':organigramme?'← Retour à l’organigramme':preparation?'← Retour au tableau de bord':'← Retour à la liste',()=>v836ReturnDossier(navigation,ctx));button(controls,'Actualiser la fiche',ctx.reopen);
+ const head=el('div',null,c);head.className='v743-dossier-header';const controls=el('div',null,head);controls.className='v743-controls';button(controls,terrain?'← Retour à la séance':certificates?'← Retour aux certificats':organigramme?'← Retour à l’organigramme':(preparation||audit)?'← Retour au tableau de bord':'← Retour à la liste',()=>v836ReturnDossier(navigation,ctx));button(controls,'Actualiser la fiche',ctx.reopen);
  const title=el('h2','Fiche '+terminology(s).singular.toLowerCase(),head);el('p',s.name,head).className='v742-caption';v836HeaderReady(navigation,title);notice('Chargement de la fiche…');
  try{
   const rows=await api(`clients?space_id=eq.${v743Id(s.id)}&id=eq.${v743Id(clientId)}&select=id,space_id,person_id,user_id,firstname,lastname,email,phone,address,postal_code,city,birth_date,private_notes,active,created_at,archived_at,archive_reason,image_rights_consent,image_rights_consent_at,image_rights_revoked_at`);
