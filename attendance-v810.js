@@ -69,7 +69,7 @@ async function v810PaymentFromTerrain(parent,s,p,live,reload){
  if(!recent.length)el('p','Aucun règlement hors forfait détaillé trouvé.',parent);
  v88PaymentPanel(parent,s,data,{clientId:p.client_id,packageId:'__unit',live:()=>live()&&parent.isConnected,reload});
 }
-function v810Panel(parent,s,r,p,c,d,name,live,mutate,reload){
+function v810Panel(parent,s,r,p,c,d,name,live,mutate,reload,drafts){
  if(!v84CanUse(s)||!v810CanClassify(r,p,c,d))return;
  const active=v810ActiveReview(p),wrap=el('section',null,parent);wrap.className='v810-review';
  if(active){
@@ -79,18 +79,19 @@ function v810Panel(parent,s,r,p,c,d,name,live,mutate,reload){
  const details=el('details',null,wrap);el('summary',active?'Modifier / réouvrir le classement':'Présence sans décompte de forfait',details);
  const mode=select(details,'Type de participation',[['','Choisir'],...Object.entries(v810Labels)]);mode.value=active?p.review.disposition:'';
  const note=field(details,active?'Motif (obligatoire pour réouvrir)':'Note (facultative)','');note.maxLength=450;
+ const draftKey=drafts?v842DraftKey('attendance:'+p.status+':'+(p.review?.revision??'none'),r,p):null;if(drafts?.bind(draftKey,{mode,note}))details.open=true;
  el('p','Ce classement confirme la présence sans utiliser de forfait ni de bon cadeau. Un règlement réellement reçu se saisit séparément.',details).className='v85-muted';
  if(p.package_id&&!p.session_deducted)el('p','Le forfait pré-associé sera détaché sans décompte.',details).className='v85-warning';
  button(details,active?'Enregistrer le classement corrigé':'Confirmer la présence sans décompte',async()=>{
   if(!live())return;
   const draft=v810Draft(r,p,c,d,'classify',mode.value,note.value);
   if(!confirm(name+' & '+d.name+' : '+v810Labels[draft.p_disposition]+' ? Aucun règlement ni décompte créé.'))return;
-  await mutate(p,async({r:rr,p:pp,c:cc,dog:dd})=>v810Save(rr,pp,cc,dd,'classify',draft.p_disposition,draft.p_note),'Présence classée sans décompte.');
+  await mutate(p,async({r:rr,p:pp,c:cc,dog:dd})=>v810Save(rr,pp,cc,dd,'classify',draft.p_disposition,draft.p_note),'Présence classée sans décompte.',()=>drafts?.clear(draftKey));
  }).className='v84-positive';
  if(active)button(details,'Réouvrir pour corriger / décompter',async()=>{
   if(!live())return;const draft=v810Draft(r,p,c,d,'reopen',null,note.value);
   if(!confirm('Réouvrir la présence de '+name+' ? Aucun règlement ni forfait ne sera modifié.'))return;
-  await mutate(p,async({r:rr,p:pp,c:cc,dog:dd})=>v810Save(rr,pp,cc,dd,'reopen',null,draft.p_note),'Classement réouvert. Choisis ensuite le traitement approprié.');
+  await mutate(p,async({r:rr,p:pp,c:cc,dog:dd})=>v810Save(rr,pp,cc,dd,'reopen',null,draft.p_note),'Classement réouvert. Choisis ensuite le traitement approprié.',()=>drafts?.clear(draftKey));
  }).className='v84-secondary';
  if(p.review?.history?.length){
   const hist=el('details',null,wrap);el('summary','Historique du classement',hist);
