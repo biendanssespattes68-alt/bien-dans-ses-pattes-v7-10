@@ -428,3 +428,27 @@ body[data-theme=dark] .v836-dossier-alert{background:#3d3320;color:#ffdf9a}
 .v837-dossier-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.v837-dossier-actions:empty{display:none}
 #content .v837-dossier-actions button{margin:0;min-height:44px;background:var(--panel);color:var(--deep);border:1px solid var(--accent);border-radius:8px;white-space:normal;text-align:left}
 @media(max-width:700px){.v837-dossier-actions button{flex:1 1 100%;min-width:0}}
+
+
+/* V8.38 — navigation lisible, recherche locale et menu mobile. */
+#nav{overscroll-behavior-y:contain;scroll-padding-top:100px}
+#nav .v838-nav-search{position:sticky;top:0;z-index:2;background:var(--panel,#fff);padding:4px 0 10px;margin-bottom:8px;border-bottom:1px solid var(--soft);min-width:0}
+#nav .v838-nav-search label{display:block;color:var(--deep);font-size:.77rem;font-weight:650;margin:0 0 6px}
+#nav .v838-nav-search-row{display:flex;align-items:center;gap:4px;min-width:0}
+#nav .v838-nav-search input{min-width:0;min-height:44px;font-size:16px;border:1px solid var(--soft);background:var(--surface);color:var(--deep);border-radius:10px;padding:8px 10px}
+#nav .v838-nav-search input::-webkit-search-cancel-button{display:none}
+#nav .v838-nav-search button[data-v838-nav-control]{flex:0 0 44px;width:44px;height:44px;margin:0;padding:0;text-align:center;background:var(--soft);font-size:1.45rem;color:var(--deep)}
+#nav .v838-nav-status{margin:6px 0 0;font-size:.81rem;color:var(--deep)}
+#nav .v838-nav-status:empty{display:none}
+#nav button[data-module]{line-height:1.35;overflow-wrap:anywhere;white-space:normal}
+#nav button[data-module].active{box-shadow:inset 3px 0 var(--accent)}
+#nav .v822-nav-heading{letter-spacing:.025em;line-height:1.4;padding-bottom:6px}
+#v838-menu-backdrop{display:none}
+@media(min-width:701px){#nav .v838-nav-search{top:-16px;padding-top:12px;box-shadow:0 8px 8px -8px #0001}}
+@media(max-width:700px){
+ #v838-menu-backdrop:not([hidden]){display:block;position:fixed;inset:0;z-index:1099;background:#101b25a0}
+ body.mobile-menu-open #nav{border-radius:18px;padding:12px 14px;max-height:min(65vh,calc(100vh - 160px));max-height:min(65dvh,calc(100dvh - 160px));box-shadow:0 12px 40px #0004}
+ #nav .v838-nav-search{top:-12px;padding-top:12px}
+ #mobile-nav button{border-radius:10px}
+ #mobile-nav button[data-menu][aria-expanded=true]{background:var(--soft);color:var(--deep)}
+}
