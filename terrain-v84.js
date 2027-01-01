@@ -74,13 +74,20 @@ async function v84Terrain(c,s,g){
  const filter=el('div',null,shell);filter.className='card v84-filter';
  const nav=el('div',null,filter);nav.className='v84-actions';
  const date=field(filter,'Choisir une date',state.day,'date');
- const picker=el('div',null,shell),detail=el('div',null,shell);
- let seq=0,detailSeq=0;
+ const picker=el('div',null,shell),recovery=el('section',null,shell),detail=el('div',null,shell);
+ recovery.className='v842-recovery';recovery.hidden=true;
+ const recoveryText=el('p','',recovery);recoveryText.setAttribute('role','status');
+ button(recovery,'Vérifier la séance sans renvoyer',()=>load());
+ const drafts=v842DraftBook();let seq=0,detailSeq=0,loadSeq=0,renderedId=null,blocked=false,refreshing=false;
+ const requireReview=message=>{if(!live())return;blocked=true;recovery.hidden=false;recoveryText.textContent=message;
+  for(const b of detail.querySelectorAll('button'))b.disabled=true;
+ };
+ detail.addEventListener('click',e=>{if(blocked&&e.target.closest?.('button')){e.preventDefault();e.stopImmediatePropagation();notice('Vérifie d’abord la séance sans renvoyer.');}},true);
  const chooseDay=async day=>{if(!live())return;state.past=false;state.day=day;date.value=day;state.id=null;await list();};
  button(nav,"Aujourd’hui",()=>chooseDay(today));button(nav,'Demain',()=>chooseDay(v84Shift(today,1)));button(nav,'7 prochains jours',()=>chooseDay(''));button(nav,'Séances à régulariser (30 jours)',async()=>{if(!live())return;state.past=true;state.day='';date.value='';state.id=null;await list();});
  date.onchange=()=>{if(!busy)void chooseDay(date.value).catch(e=>{if(live())notice(e.message)});else date.value=state.day;};
  async function list(){
-  const mine=++seq;++detailSeq;picker.replaceChildren();detail.replaceChildren();el('p','Chargement des séances…',picker);
+  const mine=++seq;++detailSeq;++loadSeq;renderedId=null;blocked=false;refreshing=false;recovery.hidden=true;detail.hidden=false;picker.replaceChildren();detail.replaceChildren();el('p','Chargement des séances…',picker);
   const from=state.past?v84Shift(today,-29):state.day||today,to=state.past?today:state.day||v84Shift(today,6);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(from))throw Error('Date invalide.');
   const scope='space_id=eq.'+v743Id(s.id),lo=v84Shift(from,-1)+'T00:00:00Z',hi=v84Shift(to,2)+'T00:00:00Z';
@@ -100,7 +107,7 @@ async function v84Terrain(c,s,g){
   const cards=[];
   for(const r of sessions){
    const parts=ps.filter(p=>p.session_id===r.id&&v84Booked(p)),missing=parts.filter(p=>!p.dog_id).length;
-   const b=button(choices,'',async()=>{state.id=r.id;mark();await load();});b.className='v84-session';
+   const b=button(choices,'',async()=>{state.id=r.id;mark();await load();});b.className='v84-session';b.dataset.v842Session=r.id;
    el('strong',r.title,b);el('span',v84Date(r.start_at)+' · '+v84Time(r.start_at)+' – '+v84Time(r.end_at),b);el('span',parts.length+' dossier(s) / '+r.capacity+' places · '+parts.filter(p=>p.status==='present').length+' présents'+(missing?' · '+missing+' chien(s) à associer':'')+(r.status==='cancelled'?' · Annulée':'')+(state.past&&typeof v89NeedsReview==='function'?' · '+parts.filter(v89NeedsReview).length+' à vérifier':''),b);cards.push([b,r.id]);
   }
   if(!sessions.some(x=>x.id===state.id))state.id=(sessions.find(x=>x.status==='planned')||sessions[0]).id;
@@ -108,13 +115,21 @@ async function v84Terrain(c,s,g){
   mark();await load();
  }
  async function load(){
-  const id=state.id,mine=++detailSeq;detail.replaceChildren();el('p','Chargement des binômes…',detail);
-  const active=()=>live()&&state.id===id&&detailSeq===mine;
-  const data=await v84LoadDetail(s,id);if(!active())return;
+  const id=state.id,attempt=++loadSeq;refreshing=true;
+  const stillLoading=()=>live()&&state.id===id&&loadSeq===attempt;
+  if(renderedId!==id)detail.hidden=true;
+  let data;
+  try{data=await v84LoadDetail(s,id);}
+  catch(e){if(stillLoading()){refreshing=false;requireReview('Séance non actualisée. Saisies présentes conservées dans cet écran ; vérifie la connexion et relance la lecture.');}throw e;}
+  if(!stillLoading())return;
+  const mine=++detailSeq;renderedId=id;blocked=false;refreshing=false;recovery.hidden=true;detail.hidden=false;
+  const active=()=>live()&&state.id===id&&detailSeq===mine&&!blocked&&!refreshing;
   const r=data.r;
   detail.replaceChildren();const head=el('div',null,detail);head.className='card v84-heading';
   el('h3',r.title,head);const booked=data.participants.filter(v84Booked);
   el('strong',booked.length+' dossier(s) / '+r.capacity+' places · '+booked.filter(p=>p.status==='present').length+' présents',head);
+  const selected=[...picker.querySelectorAll('[data-v842-session]')].find(x=>x.dataset.v842Session===id);
+  if(selected){const spans=selected.querySelectorAll('span');if(spans[1])spans[1].textContent=booked.length+' dossier(s) / '+r.capacity+' places · '+booked.filter(p=>p.status==='present').length+' présents'+(booked.some(p=>!p.dog_id)?' · '+booked.filter(p=>!p.dog_id).length+' chien(s) à associer':'')+(r.status==='cancelled'?' · Annulée':'')+(state.past&&typeof v89NeedsReview==='function'?' · '+booked.filter(v89NeedsReview).length+' à vérifier':'');}
   el('p',[v84Date(r.start_at),v84Time(r.start_at)+' – '+v84Time(r.end_at),r.location].filter(Boolean).join(' · '),head);
   if(r.meeting_instructions)el('p',r.meeting_instructions,head);
   if(r.calendar_sync_status==='review_required')el('p',r.calendar_sync_error||'Réservations ou chiens à vérifier.',head).className='v85-muted';
@@ -126,11 +141,12 @@ async function v84Terrain(c,s,g){
   if(typeof v810Summary==='function')v810Summary(head,data);
   const staffFilter=preparation?v85Filter(detail,preparation,active):null;
   const fresh=async p=>{if(!active())throw Error('Séance changée.');const newest=await v84LoadDetail(s,id);if(!active())throw Error('Séance changée.');const x=v84Context(newest,p.id);if(!v84Same(x.p,p)||(x.p.review?.revision??null)!==(p.review?.revision??null)||x.r.status!==r.status||x.r.start_at!==r.start_at||x.r.activity!==r.activity)throw Error('Données modifiées ailleurs. Actualise la séance.');return {newest,...x};};
-  async function mutate(p,action,success){
+  async function mutate(p,action,success,onConfirmed){
    if(!active())return;
-   try{await action(await fresh(p));}
-   catch(e){if(live()&&state.id===id){try{await list();}catch{}notice('Vérifie les données actualisées avant de réessayer. '+e.message);}return;}
-   if(active()){try{await list();notice(success);}catch{if(live())notice(success+' Actualisation indisponible : recharge avant toute nouvelle opération.');}}
+   let started=false;
+   try{const latest=await fresh(p);started=true;await action(latest);}
+   catch(e){if(live()&&state.id===id){requireReview((started?'Résultat de la validation non confirmé. Vérifie ce qui a été enregistré avant toute nouvelle opération.':'La validation n’a pas été lancée : données non vérifiées.')+' Saisie conservée dans cet écran.');notice(e.message);}return;}
+   if(active()){onConfirmed?.();try{await load();if(live())notice(success);}catch{if(live()&&state.id===id){requireReview(success+' Actualisation indisponible. Vérifie les données avant toute nouvelle opération.');notice(success);}}}
   }
   const sorted=[...data.participants].sort((a,b)=>v84Context(data,a.id).name.localeCompare(v84Context(data,b.id).name,'fr'));
   if(!sorted.length)el('p','Aucun participant enregistré.',detail);
@@ -161,7 +177,7 @@ async function v84Terrain(c,s,g){
    if(passes.length){const bal=el('div',null,card);bal.className='v84-balances';
     for(const q of passes){const valid=v84ValidPass(q,client,v84Day(r.start_at));const box=el('div',null,bal);box.dataset.low=String(q.remaining_sessions<=2);el('strong',q.remaining_sessions+' / '+q.total_sessions,box);el('span',v84PassNames[q.service_id]+(valid?(q.remaining_sessions<=2?' · solde faible':''):' · non utilisable'),box);el('small','Expiration : '+(q.expiry_date||'non renseignée'),box);}}
    else el('p','Aucun forfait mantrailing actif.',card);
-   if(typeof v810Panel==='function')v810Panel(card,s,r,p,client,dog,name,active,mutate,load);
+   if(typeof v810Panel==='function')v810Panel(card,s,r,p,client,dog,name,active,mutate,load,drafts);
    if(p.status==='present'){
     el('p',p.gift_voucher_id?'Cadeau utilisé':p.session_deducted?'Forfait décompté':p.review?.disposition?'Présence traitée hors forfait':'Présence enregistrée sans décompte',card);
     if(v84Started(r)&&r.activity==='mantrailing'&&v84ActiveDog(p,client,dog))button(card,'Corriger la présence / le décompte',async()=>{
@@ -184,8 +200,15 @@ async function v84Terrain(c,s,g){
      const form=el('details',null,card);form.className='v84-piste';el('summary','+ Saisir une piste',form);
      el('p','Saisie rapide · '+v84Day(r.start_at)+' · Les tracés GPX restent disponibles dans Suivi pédagogique.',form);
      const get=formFields(form,v84TrailDefinitions,{trail_number:Math.max(0,...tracks.map(t=>Number(t.trail_number)||0))+1});
-     button(form,'Enregistrer la piste',async()=>{const values=get();v84TrailData(values,r,p,uid,tracks);
-      await mutate(p,async({newest,r:rr,p:pp,c:cc,dog:dd})=>{if(!v84Started(rr)||rr.activity!=='mantrailing'||pp.status!=='present'||!v84ActiveDog(pp,cc,dd))throw Error('Présence ou binôme non valide.');const d=v84TrailData(values,rr,pp,uid,newest.tracks);const saved=await api('training_records','POST',d);if(!Array.isArray(saved)||saved.length!==1||saved[0].participant_id!==pp.id||saved[0].training_date!==d.training_date)throw Error('Enregistrement non confirmé.');},'Piste enregistrée. Aucun décompte supplémentaire.');});
+     const draftKey=v842DraftKey('trail',r,p),restored=drafts.bind(draftKey,get.inputs);
+     el('p','Brouillon temporaire dans cet écran. Ne ferme pas l’application avant confirmation.',form).className='v842-draft';
+     if(restored)form.open=true;
+     const conflict=restored&&tracks.some(t=>Number(t.trail_number)===Number(get.inputs.trail_number.value));
+     if(conflict){
+      el('p','Une piste de ce numéro est déjà enregistrée. Vérifie son contenu ; ce brouillon ne sera pas renvoyé.',form).className='v842-conflict';
+      button(form,'Abandonner ce brouillon',async()=>{drafts.clear(draftKey);await load();});
+     }else button(form,'Enregistrer la piste',async()=>{const values=get();v84TrailData(values,r,p,uid,tracks);
+      await mutate(p,async({newest,r:rr,p:pp,c:cc,dog:dd})=>{if(!v84Started(rr)||rr.activity!=='mantrailing'||pp.status!=='present'||!v84ActiveDog(pp,cc,dd))throw Error('Présence ou binôme non valide.');const d=v84TrailData(values,rr,pp,uid,newest.tracks);const saved=await api('training_records','POST',d);if(!Array.isArray(saved)||saved.length!==1||saved[0].participant_id!==pp.id||saved[0].training_date!==d.training_date)throw Error('Enregistrement non confirmé.');},'Piste enregistrée. Aucun décompte supplémentaire.',()=>drafts.clear(draftKey));});
     }
     button(card,'Suivi pédagogique complet',()=>{current=modules[4];return render()});
    }else if(v84Pending(p)&&v84Started(r)){
