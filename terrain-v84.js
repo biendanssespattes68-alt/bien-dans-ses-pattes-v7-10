@@ -77,33 +77,47 @@ async function v84Terrain(c,s,g){
  const picker=el('div',null,shell),recovery=el('section',null,shell),detail=el('div',null,shell);
  recovery.className='v842-recovery';recovery.hidden=true;
  const recoveryText=el('p','',recovery);recoveryText.setAttribute('role','status');
- button(recovery,'Vérifier la séance sans renvoyer',()=>load());
+ let retryMode='detail';
+ const retry=button(recovery,'Vérifier la séance sans renvoyer',()=>retryMode==='list'?list():load());
  const drafts=v842DraftBook();let seq=0,detailSeq=0,loadSeq=0,renderedId=null,blocked=false,refreshing=false;
- const requireReview=message=>{if(!live())return;blocked=true;detail.dataset.v842Blocked='true';recovery.hidden=false;recoveryText.textContent=message;
-  for(const b of detail.querySelectorAll('button'))b.disabled=true;
+ const lockDetail=()=>{blocked=true;detail.dataset.v842Blocked='true';for(const b of detail.querySelectorAll('button'))b.disabled=true;};
+ const lockPicker=()=>{picker.dataset.v842Blocked='true';for(const b of picker.querySelectorAll('button'))b.disabled=true;};
+ const requireReview=(message,mode='detail')=>{if(!live())return;lockDetail();
+  retryMode=mode;retry.textContent=mode==='list'?'Réessayer la liste des séances':'Vérifier la séance sans renvoyer';retry.disabled=false;
+  if(mode==='list')lockPicker();
+  recovery.hidden=false;recoveryText.textContent=message;
   recovery.scrollIntoView({block:'nearest',behavior:'auto'});
  };
- detail.addEventListener('click',e=>{if(blocked&&e.target.closest?.('button')){e.preventDefault();e.stopImmediatePropagation();notice('Vérifie d’abord la séance sans renvoyer.');}},true);
+ detail.addEventListener('click',e=>{if(blocked&&e.target.closest?.('button')){e.preventDefault();e.stopImmediatePropagation();notice('Vérifie d’abord les données sans renvoyer.');}},true);
+ picker.addEventListener('click',e=>{if(picker.dataset.v842Blocked==='true'&&e.target.closest?.('button')){e.preventDefault();e.stopImmediatePropagation();notice('Actualise d’abord la liste des séances.');}},true);
  const chooseDay=async day=>{if(!live())return;state.past=false;state.day=day;date.value=day;state.id=null;await list();};
  button(nav,"Aujourd’hui",()=>chooseDay(today));button(nav,'Demain',()=>chooseDay(v84Shift(today,1)));button(nav,'7 prochains jours',()=>chooseDay(''));button(nav,'Séances à régulariser (30 jours)',async()=>{if(!live())return;state.past=true;state.day='';date.value='';state.id=null;await list();});
  date.onchange=()=>{if(!busy)void chooseDay(date.value).catch(e=>{if(live())notice(e.message)});else date.value=state.day;};
  async function list(){
-  const mine=++seq;++detailSeq;++loadSeq;renderedId=null;blocked=false;delete detail.dataset.v842Blocked;refreshing=false;recovery.hidden=true;detail.hidden=false;picker.replaceChildren();detail.replaceChildren();el('p','Chargement des séances…',picker);
+  // Do not discard the last visible session or draft until the requested list is confirmed.
+  const mine=++seq;++detailSeq;++loadSeq;refreshing=true;lockDetail();lockPicker();
+  retryMode='list';retry.textContent='Réessayer la liste des séances';retry.disabled=true;
+  recovery.hidden=false;recoveryText.textContent='Chargement de la période… Les résultats précédents restent non modifiables.';
+  const listing=()=>live()&&mine===seq;
   const from=state.past?v84Shift(today,-29):state.day||today,to=state.past?today:state.day||v84Shift(today,6);
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(from))throw Error('Date invalide.');
-  const scope='space_id=eq.'+v743Id(s.id),lo=v84Shift(from,-1)+'T00:00:00Z',hi=v84Shift(to,2)+'T00:00:00Z';
-  let sessions=(await v743Paged('sessions',scope+'&start_at=gte.'+lo+'&start_at=lt.'+hi+'&select='+v84SessionFields,'start_at.asc,id.asc')).filter(r=>r.source!=='pedagogy_v825'&&r.space_id===s.id&&v84Day(r.start_at)>=from&&v84Day(r.start_at)<=to);
-  if(!live()||mine!==seq)return;
-  let ps=(await v743Batch('session_participants','session_id',sessions.map(x=>x.id),'id,space_id,session_id,client_id,status,dog_id,session_deducted,gift_voucher_id,package_id',scope)).filter(x=>x.space_id===s.id);
-  if(typeof v810AttachReviews==='function')ps=await v810AttachReviews(s,ps);
-  if(!live()||mine!==seq)return;
-  picker.replaceChildren();
+  let sessions,ps;
+  try{
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(from))throw Error('Date invalide.');
+   const scope='space_id=eq.'+v743Id(s.id),lo=v84Shift(from,-1)+'T00:00:00Z',hi=v84Shift(to,2)+'T00:00:00Z';
+   sessions=(await v743Paged('sessions',scope+'&start_at=gte.'+lo+'&start_at=lt.'+hi+'&select='+v84SessionFields,'start_at.asc,id.asc')).filter(r=>r.source!=='pedagogy_v825'&&r.space_id===s.id&&v84Day(r.start_at)>=from&&v84Day(r.start_at)<=to);
+   if(!listing())return;
+   ps=(await v743Batch('session_participants','session_id',sessions.map(x=>x.id),'id,space_id,session_id,client_id,status,dog_id,session_deducted,gift_voucher_id,package_id',scope)).filter(x=>x.space_id===s.id);
+   if(!listing())return;
+   if(typeof v810AttachReviews==='function')ps=await v810AttachReviews(s,ps);
+   if(!listing())return;
+  }catch(e){if(listing()){refreshing=false;requireReview('Liste des séances non actualisée. Les anciens résultats et saisies restent visibles, sans validation possible. Réessaie de charger la période.','list');notice(e.message);}return;}
+  renderedId=null;blocked=false;refreshing=false;delete detail.dataset.v842Blocked;delete picker.dataset.v842Blocked;recovery.hidden=true;detail.hidden=false;picker.replaceChildren();detail.replaceChildren();
   if(state.past){
    const wanted=typeof v89ReviewSessions==='function'?v89ReviewSessions(sessions,ps):[];
    sessions=wanted.map(x=>x.r);
    el('p','Séances commencées au cours des 30 derniers jours, avec inscriptions ou présences sans décompte à vérifier. Pour une séance plus ancienne, choisis sa date.',picker).className='v85-muted';
   }
-  if(!sessions.length){el('p',state.past?'Aucune participation à vérifier pour cette période.':'Aucune séance pour cette période.',picker);return;}
+  if(!sessions.length){state.id=null;el('p',state.past?'Aucune participation à vérifier pour cette période.':'Aucune séance pour cette période.',picker);return;}
   const choices=el('div',null,picker);choices.className='v84-sessions';
   const cards=[];
   for(const r of sessions){
