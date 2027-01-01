@@ -16,6 +16,8 @@ jobs:
           node-version: '22'
       - run: |
           node --check app.js
+          node --check reliability-v842.js
+          node tests/v842_reliability_test.cjs
           node --check session-v821.js
           node --check gpx-auto-v821.js
           node --check gpx-inbox-v819.js
@@ -68,3 +70,4 @@ jobs:
       - run: node tests/v827_browser_test.cjs
       - run: node tests/v829_stage_browser_test.cjs
       - run: node tests/v832_dossier_browser_test.cjs
+      - run: node tests/v842_terrain_browser_test.cjs
