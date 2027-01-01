@@ -11,7 +11,7 @@ const participants=[{id:party,space_id:sid,client_id:b,session_id:se,dog_id:null
 const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'};const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://localhost'),target=path.join(root,u.pathname==='/'?'index.html':u.pathname.slice(1));if(!target.startsWith(root+path.sep)||!fs.existsSync(target)||!fs.statSync(target).isFile()){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Type':mime[path.extname(target)]||'application/octet-stream'});res.end(fs.readFileSync(target));});
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;let browser;try{
  browser=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,headless:true,args:['--no-sandbox']});
- const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[],writes=[],queries=[];page.on('pageerror',e=>errors.push(e.message));await page.emulateMedia({reducedMotion:'reduce'});
+ const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[],writes=[],queries=[];let failAudit=false;page.on('pageerror',e=>errors.push(e.message));await page.emulateMedia({reducedMotion:'reduce'});
  await page.route('**/*',async route=>{
   const u=new URL(route.request().url());if(u.origin===origin)return route.continue();const table=u.pathname.split('/').pop(),q=u.searchParams,method=route.request().method();let value;
   if(u.pathname==='/auth/v1/token')value={access_token:'fictitious',refresh_token:'fictitious',expires_in:3600,user:{id:owner}};
@@ -24,7 +24,8 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
    // Deliberately return mixed rows to test defensive filtering.
    value=({clients,dogs,sessions,session_participants:participants})[table];
    if(q.get('id')?.startsWith('eq.'))value=value.filter(x=>x.id===q.get('id').slice(3));
-  }else if(['packages','payments','services','certifications','stage_participants_v829','stage_documents_v829','documents','notifications','media_files','gift_vouchers','training_records','training_feedback','attendance_reviews_v810','afc_memberships_v814'].includes(table))value=[];
+  }else if(table==='training_records'&&failAudit&&q.get('select')?.includes('gpx_dog_path'))return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({message:'simulation indisponible'}),headers:{'access-control-allow-origin':'*'}});
+  else if(['packages','payments','services','certifications','stage_participants_v829','stage_documents_v829','documents','notifications','media_files','gift_vouchers','training_records','training_feedback','attendance_reviews_v810','afc_memberships_v814'].includes(table))value=[];
   else if(u.pathname.includes('/rpc/'))value=[];
   else return route.fulfill({status:200,contentType:u.pathname.endsWith('.css')?'text/css':'application/javascript',body:''});
   return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(value),headers:{'access-control-allow-origin':'*'}});
@@ -63,6 +64,14 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
  await appearanceDialog.getByRole('button',{name:'Réinitialiser'}).click();
  assert.equal(await page.locator('body').getAttribute('data-theme'),'light');assert.equal(await page.locator('body').getAttribute('data-v839-density'),'signature');
  await appearanceDialog.getByRole('button',{name:'Fermer l’apparence'}).click();assert.equal((await order())[2],'gpx');assert.equal(writes.length,0);
+ // Audit en lecture seule : identifie le dossier réel du chien non associé, sans mélanger les structures.
+ const audit=page.locator('.v840-audit');await audit.getByRole('button',{name:'Lancer le contrôle'}).click();
+ await audit.getByText('Chien à associer à la participation',{exact:true}).waitFor();await audit.getByText(/Marc Test · Séance à préparer/).waitFor();
+ assert.equal(await audit.getByText('SÉANCE INTERDITE',{exact:false}).count(),0);assert.equal(await audit.getByText('AUTRE STRUCTURE',{exact:false}).count(),0);assert.equal(writes.length,0);
+ failAudit=true;await audit.getByRole('button',{name:'Relancer le contrôle'}).click();await audit.getByText(/Contrôle incomplet/).waitFor();assert.equal(await audit.getByText('Chien à associer à la participation',{exact:true}).count(),0);assert.equal(await audit.getByText('Aucune incohérence détectée',{exact:false}).count(),0);
+ failAudit=false;await audit.getByRole('button',{name:'Relancer le contrôle'}).click();await audit.getByRole('button',{name:'Consulter le dossier',exact:true}).click();
+ await page.locator('.v743-dossier-header').getByRole('heading',{name:'Marc Test',exact:true}).waitFor();await page.getByText('Fiche complète chargée',{exact:false}).waitFor();
+ await page.getByRole('button',{name:'Retour au tableau de bord',exact:false}).click();await audit.getByRole('button',{name:'Lancer le contrôle'}).waitFor();assert.equal(await audit.getByText('Chien à associer à la participation',{exact:true}).count(),0);assert.equal(writes.length,0);
  const prep=page.locator('.v835-preparation');await prep.getByText('Marc Test',{exact:true}).waitFor();await prep.getByText('Chien non associé',{exact:true}).waitFor();await prep.getByText('4 places réservées pour 1 conducteur (simulation)',{exact:true}).waitFor();await prep.getByText('1 inscription(s) interne(s)',{exact:true}).waitFor();assert.equal(await prep.getByText('SÉANCE INTERDITE',{exact:true}).count(),0);
  await prep.getByRole('button',{name:'Ouvrir la fiche de Marc Test'}).click();await page.locator('.v743-dossier-header').getByRole('heading',{name:'Marc Test',exact:true}).waitFor();await page.getByText('Fiche complète chargée',{exact:false}).waitFor();
  const alert=page.locator('.v836-dossier-alert');await alert.getByText('Aucun chien actif · 1 inscription(s) sans chien associé').waitFor();
