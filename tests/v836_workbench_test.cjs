@@ -28,3 +28,5 @@ run('v836Reset()');assert.equal(ctx.document.body.dataset.v836View,undefined);as
 console.log('PASS : préférences locales, tri complet, salutation Paris, isolation utilisateur/structure/module/session et remise à zéro.');
 
 require('./v840_audit_test.cjs');
+
+require('./v841_sms_test.cjs');
