@@ -41,11 +41,27 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
   return route.fulfill({status:200,contentType:u.pathname.endsWith('.css')?'text/css':'application/javascript',body:''});
  });
  await page.goto(origin);await page.locator('input[type=email]').fill('fiction@example.invalid');await page.locator('input[type=password]').fill('fiction');await page.getByRole('button',{name:'Se connecter'}).click();
- await page.locator('#nav').getByRole('button',{name:'Mode terrain',exact:true}).click();
+ failRead=true;await page.locator('#nav').getByRole('button',{name:'Mode terrain',exact:true}).click();
  const form=page.locator('.v84-piste'),recovery=page.locator('.v842-recovery'),net=page.locator('#v842-network');
- await form.waitFor();await page.setViewportSize({width:390,height:844});await form.locator('summary').click();
+ await recovery.getByText(/Liste des séances non actualisée/).waitFor();
+ assert.equal(await form.count(),0);assert.equal(writes.length,0);
+ failRead=false;await recovery.getByRole('button',{name:'Réessayer la liste des séances'}).click();await form.waitFor();await recovery.waitFor({state:'hidden'});await page.setViewportSize({width:390,height:844});await form.locator('summary').click();
  const distance=form.getByLabel('Distance (m)'),notes=form.getByLabel('Bilan partagé avec l’élève');
  await distance.fill('450');await notes.fill('Observation fictive');
+ // A period read fails while a draft is open. Leave the old screen visible, but lock its writes.
+ failRead=true;await page.getByRole('button',{name:'Demain',exact:true}).click();
+ await recovery.getByText(/Liste des séances non actualisée/).waitFor();
+ assert.equal(await form.isVisible(),true);assert.equal(await notes.inputValue(),'Observation fictive');
+ assert.equal(await form.getByRole('button',{name:'Enregistrer la piste'}).isDisabled(),true);
+ assert.equal(await page.locator('.v84-sessions button').first().isDisabled(),true);assert.equal(writes.length,0);
+ await recovery.getByRole('button',{name:'Réessayer la liste des séances'}).click();
+ await recovery.getByText(/Liste des séances non actualisée/).waitFor();
+ assert.equal(await notes.inputValue(),'Observation fictive');assert.equal(writes.length,0);
+ failRead=false;await recovery.getByRole('button',{name:'Réessayer la liste des séances'}).click();
+ await page.getByText('Aucune séance pour cette période.',{exact:true}).waitFor();await recovery.waitFor({state:'hidden'});assert.equal(await form.count(),0);
+ await page.getByRole('button',{name:'Aujourd’hui',exact:true}).click();await form.waitFor();
+ assert.equal(await notes.inputValue(),'Observation fictive');assert.equal(await distance.inputValue(),'450');
+ assert.equal(await form.getByRole('button',{name:'Enregistrer la piste'}).isDisabled(),false);assert.equal(writes.length,0);
  const setOnline=async online=>page.evaluate(online=>{Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>online});window.dispatchEvent(new Event(online?'online':'offline'));},online);
  await setOnline(false);await net.getByText(/Hors connexion/).waitFor();
  const before=queries.length;await form.getByRole('button',{name:'Enregistrer la piste'}).click();await recovery.getByText(/La validation n’a pas été lancée/).waitFor();
@@ -63,5 +79,5 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.equal(await page.evaluate(()=>Object.values(localStorage).some(x=>x.includes('Observation fictive')||x.includes('Second brouillon'))),false);
  await page.setViewportSize({width:1280,height:850});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  await page.locator('#space').selectOption('ucrpd');await page.waitForFunction(()=>document.body.dataset.structure==='ucrpd');assert.equal(await form.count(),0);assert.deepEqual(errors,[]);
- console.log('PASS : hors ligne sans requête, reprise manuelle, réponse perdue après écriture, lecture indisponible, blocage doublon, brouillon conservé, unique renvoi explicite, isolation et mobile/PC.');
+ console.log('PASS : liste initiale indisponible, période non actualisée, conservation des saisies, hors ligne sans requête, reprise manuelle, réponse perdue après écriture, lecture indisponible, blocage doublon, brouillon conservé, unique renvoi explicite, isolation et mobile/PC.');
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}})().catch(e=>{console.error(e);process.exitCode=1;});
