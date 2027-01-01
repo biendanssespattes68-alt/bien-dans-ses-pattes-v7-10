@@ -56,10 +56,13 @@ const gpx=Buffer.from('<?xml version="1.0"?><gpx xmlns="http://www.topografix.co
  await page.setViewportSize({width:390,height:844});assert.ok(await pocket.evaluate(x=>x.scrollWidth<=x.clientWidth+2));
  await page.setViewportSize({width:1280,height:850});
  await page.context().setOffline(true);
+ await pocket.getByLabel('Rechercher dans la pochette').fill('absent');assert.equal(await pocket.getByText('Guide fictif',{exact:true}).isVisible(),false);
+ await pocket.getByLabel('Rechercher dans la pochette').fill('guide');assert.equal(await pocket.getByText('Guide fictif',{exact:true}).isVisible(),true);
+ const [cachedCatalog]=await Promise.all([page.waitForEvent('download'),traceur.getByRole('button',{name:'Télécharger',exact:true}).click()]);assert.ok(fs.readFileSync(await cachedCatalog.path()).equals(pdf));
  const [offlinePdf]=await Promise.all([page.waitForEvent('download'),pocket.getByRole('button',{name:'Télécharger ce PDF',exact:true}).click()]);assert.equal(offlinePdf.suggestedFilename(),'guide-fictif.pdf');assert.ok(fs.readFileSync(await offlinePdf.path()).equals(pdf));
  const [offlineZip]=await Promise.all([page.waitForEvent('download'),pocket.getByRole('button',{name:'Télécharger la pochette ZIP'}).click()]);assert.match(offlineZip.suggestedFilename(),/^Pochette-terrain-BDSP-\d{4}-\d{2}-\d{2}\.zip$/);const zipBytes=fs.readFileSync(await offlineZip.path());assert.equal(zipBytes.readUInt32LE(0),0x04034b50);assert.ok(zipBytes.includes(pdf));
  await page.context().setOffline(false);
- await nav.getByRole('button',{name:'Mode terrain',exact:true}).click();await content.locator('#v846-pocket summary').click();await content.locator('#v846-pocket').getByText('Guide fictif',{exact:true}).waitFor();
+ await nav.getByRole('button',{name:'Mode terrain',exact:true}).click();await content.locator('#v846-pocket summary').click();await content.locator('#v846-pocket').getByText('Guide fictif',{exact:true}).waitFor();assert.equal(await content.locator('#v846-pocket').getByRole('button',{name:'Accéder à Mes formations'}).isVisible(),true);
  await page.context().setOffline(true);const [fieldPdf]=await Promise.all([page.waitForEvent('download'),content.locator('#v846-pocket').getByRole('button',{name:'Télécharger ce PDF',exact:true}).click()]);assert.ok(fs.readFileSync(await fieldPdf.path()).equals(pdf));await page.context().setOffline(false);
  await nav.getByRole('button',{name:'Mes formations',exact:true}).click();await traceur.getByText('PDF disponible',{exact:true}).waitFor();await traceur.getByRole('button',{name:'Ajouter à la pochette terrain',exact:true}).click();
  assert.equal(await page.evaluate(()=>v846Files.size),1);
