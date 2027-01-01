@@ -68,13 +68,15 @@ async function v82AmiExams(c,s,g){
  if(v814CanUse(s)){try{memberships=await v814Load(s);}catch{memberships=null;}}
  if(!live())return;
  const memberMap=v814Group(memberships),clientMap=new Map(clients.map(x=>[x.id,x]));
+ const certs=await v845CertificateIndex(s);if(!live())return;
+ const stateFor=r=>{const cl=clientMap.get(r.client_id);return v845ExamState(r,cl,dogs.find(d=>d.id===r.dog_id&&d.client_id===r.client_id),auths,memberships===null?null:memberMap.get(cl?.person_id)||[],certs);};
  const amiRows=rows.filter(v82IsAmi),legacyRows=rows.filter(r=>!v82IsAmi(r));
  const summary=el('div',null,c);summary.className='v82-progress-metrics';
  for(const [count,label] of [[amiRows.filter(x=>x.result==='planned').length,'Examens AMI prévus'],[amiRows.filter(x=>x.result==='passed').length,'Réussites AMI enregistrées'],[legacyRows.length,'Diplômes historiques']]){const d=el('div',null,summary);el('strong',String(count),d);el('span',label,d);}
  const authorization=el('div',null,c);authorization.className='card';el('h3','Habilitations enregistrées',authorization);
  const active=Object.keys(v82AmiLevels).filter(level=>v82AmiAuthValid(auths,level,v82ParisToday()));el('p',active.length?active.join(' · '):'Aucune habilitation active renseignée.',authorization);el('p','Vérifie ton niveau et ta certification dans l’espace AMI avant toute passation. Les contrôles serveur d’habilitation AMI et d’adhésion AFC restent obligatoires pour la décision d’examen.',authorization).className='v742-caption';
  const box=el('div',null,c);
- function edit(row={}){
+ function edit(row={},recognition=null){
   if(!live())return;box.replaceChildren();const panel=el('section',null,box);panel.className='card v82-exam-form';el('h3',row.id?'Dossier examen AMI':'Préparer un examen AMI',panel);
   const cl=searchSelect(panel,'Conducteur',[['','Choisir'],...clients.filter(x=>x.active||x.id===row.client_id).map(x=>[x.id,person(x)])]);cl.value=row.client_id||'';
   const dg=select(panel,'Chien',[]);
@@ -83,6 +85,7 @@ async function v82AmiExams(c,s,g){
   const level=select(panel,'Niveau AMI',Object.keys(v82AmiLevels).map(x=>[x,x]));level.value=Object.hasOwn(v82AmiLevels,row.level)?row.level:'MT1';
   const ref=el('div',null,panel);ref.className='v82-ami-reference';
   const get=formFields(panel,[['exam_date','Date de l’examen','date'],['ami_exam_location','Lieu'],['examiner_name','Nom et prénom de l’examinateur'],['ami_traceur_name','Nom et prénom du traceur'],['attempt_number','Tentative','number'],['result','Résultat',null,[['planned','Prévu / en cours'],['passed','Réussi'],['failed','Non validé'],['cancelled','Annulé']]],['ami_grid_reference','Référence / version de la grille officielle'],['ami_score','Score obtenu','number'],['ami_min_score','Seuil minimal sur la grille','number'],['ami_eliminatory','Critère éliminatoire constaté',null,[['','Non renseigné'],['false','Non'],['true','Oui']]],['ami_recognition_status','Suivi de reconnaissance',null,[['','Non renseigné'],...Object.entries(v82Recognition)]],['ami_submission_date','Date de transmission AMI / AFC','date'],['ami_recognition_date','Date de reconnaissance officielle','date'],['exam_fee','Tarif par binôme (€)','number'],['paid','Règlement',null,[['false','Non réglé'],['true','Réglé']]],['observations','Observations partagées'],['private_notes','Notes privées'],['correction_reason','Motif de correction (si résultat déjà enregistré)']],{exam_date:v82ParisToday(),attempt_number:1,examiner_name:'Stéphane Jeannerey',...row,exam_fee:v832ExamFee(row,level.value),paid:String(row.paid??false),ami_eliminatory:row.ami_eliminatory==null?'':String(row.ami_eliminatory),correction_reason:''});
+  if(recognition&&row.result==='passed')get.inputs.ami_recognition_status.value=recognition;
   const feeLocked=!!(row.id&&['passed','failed','cancelled'].includes(row.result));get.inputs.exam_fee.readOnly=feeLocked;get.inputs.exam_fee.min='0';get.inputs.exam_fee.step='0.01';
   el('p',feeLocked?'Le tarif historique de cet examen finalisé est conservé.':'Tarifs proposés : MT1 60 € · MT2 à MT5 100 € par binôme. Tu peux modifier le prix convenu.',panel).className='v742-caption';el('p','Le certificat officiel est fourni en PDF par l’AFC, sans numéro ni expiration.',panel).className='v742-caption';
   const checks=el('div',null,panel);checks.className='v82-exam-checks';
@@ -93,7 +96,7 @@ async function v82AmiExams(c,s,g){
    const client=clientMap.get(cl.value),member=memberMap.get(client?.person_id)||[],date=get.inputs.exam_date.value;
    el('p','Habilitation configurée : '+(v82AmiAuthValid(auths,level.value,date)?'valide pour la date':'à vérifier'),checks);
    el('p','Adhésion AFC : '+(memberships===null?'contrôle serveur à la validation':v814State(member,date)),checks);
-   membershipPanel.replaceChildren();if(client&&memberships!==null)v814Panel(membershipPanel,s,client,member,date,()=>live()&&cl.value===client.id,async()=>{const fresh=await v814Load(s,client.person_id);if(!live())return;memberMap.set(client.person_id,fresh);if(cl.value===client.id)paintChecks();},{candidate:true});else if(client&&v814CanUse(s))el('p','Suivi AFC indisponible : actualise les données. Le serveur contrôle toute décision d’examen.',membershipPanel);
+   membershipPanel.replaceChildren();if(client&&memberships!==null)v814Panel(membershipPanel,s,client,member,date,()=>live()&&cl.value===client.id,async()=>{const fresh=await v814Load(s,client.person_id);if(!live())return;memberMap.set(client.person_id,fresh);if(cl.value===client.id)paintChecks();draw();},{candidate:true});else if(client&&v814CanUse(s))el('p','Suivi AFC indisponible : actualise les données. Le serveur contrôle toute décision d’examen.',membershipPanel);
   }
   cl.onchange=()=>{refreshDogs();paintChecks()};dg.onchange=get.inputs.exam_date.onchange=paintChecks;level.onchange=()=>{if(!feeLocked)get.inputs.exam_fee.value=v832ExamFee(row,level.value)??'';paintChecks();};if(row.id&&cl.value)cl.dispatchEvent(new Event('change'));else paintChecks();
   el('p','Aucune validation automatique. Recopie uniquement les résultats de la grille officielle du niveau et déclare la transmission ou la reconnaissance seulement après l’action réelle.',panel).className='v742-caption';
@@ -112,10 +115,14 @@ async function v82AmiExams(c,s,g){
    }
    if(finalized&&(changed||['examiner_name','attempt_number'].some(k=>(d[k]??null)!==(row[k]??null)))&&!d.correction_reason?.trim())throw Error('Nouveau motif de correction obligatoire.');
    if(!d.correction_reason)delete d.correction_reason;
+   if(['submitted','recognized'].includes(d.ami_recognition_status)){
+    if(d.result!=='passed'||!v845DateOK(d.ami_submission_date)||d.ami_submission_date<d.exam_date||d.ami_submission_date>v82ParisToday())throw Error('Renseigne la date réelle de transmission, comprise entre l’examen et aujourd’hui.');
+    if(d.ami_recognition_status==='recognized'&&(!v845DateOK(d.ami_recognition_date)||d.ami_recognition_date<d.ami_submission_date||d.ami_recognition_date>v82ParisToday()))throw Error('Renseigne la date réelle de reconnaissance, comprise entre la transmission et aujourd’hui.');
+   }
    if(d.ami_recognition_status&&d.ami_recognition_status!==row.ami_recognition_status&&['submitted','recognized'].includes(d.ami_recognition_status)&&!confirm('Confirmer que cette démarche externe a réellement été effectuée ?'))return;
    await saveRow('certifications',s,row,d);if(live())await render();
   });
-  button(panel,'Fermer',()=>box.replaceChildren());panel.scrollIntoView({behavior:'smooth',block:'start'});
+  button(panel,'Fermer',()=>box.replaceChildren());panel.scrollIntoView({behavior:'smooth',block:'start'});if(recognition)get.inputs[recognition==='submitted'?'ami_submission_date':'ami_recognition_date'].focus({preventScroll:true});
  }
  const actions=el('div',null,c);actions.className='v82-exam-actions';button(actions,'Nouvel examen AMI',()=>edit());
  if(typeof v812CanUse==='function'&&v812CanUse(s))button(actions,'Règlements officiels AMI',()=>{if(live())return v812Open(s);});
@@ -124,18 +131,18 @@ async function v82AmiExams(c,s,g){
   const membership=el('details',null,c);membership.className='card';el('summary','Adhésions AFC — candidats aux examens',membership);
   el('p','Sélectionne uniquement les élèves qui souhaitent se présenter à un examen. Aucune adhésion à renseigner pour les entraînements ordinaires.',membership).className='v742-caption';
   const who=searchSelect(membership,'Candidat',[['','Choisir'],...clients.filter(x=>x.active&&x.person_id).map(x=>[x.id,person(x)])]);const target=el('div',null,membership);
-  function showCandidate(){target.replaceChildren();const cl=clientMap.get(who.value);if(!cl)return;if(memberships===null){el('p','Suivi AFC indisponible. Actualise les données.',target);return;}v814Panel(target,s,cl,memberMap.get(cl.person_id)||[],v82ParisToday(),()=>live()&&who.value===cl.id,async()=>{const fresh=await v814Load(s,cl.person_id);if(!live())return;memberMap.set(cl.person_id,fresh);if(who.value===cl.id)showCandidate();},{candidate:true});}
+  function showCandidate(){target.replaceChildren();const cl=clientMap.get(who.value);if(!cl)return;if(memberships===null){el('p','Suivi AFC indisponible. Actualise les données.',target);return;}v814Panel(target,s,cl,memberMap.get(cl.person_id)||[],v82ParisToday(),()=>live()&&who.value===cl.id,async()=>{const fresh=await v814Load(s,cl.person_id);if(!live())return;memberMap.set(cl.person_id,fresh);if(who.value===cl.id)showCandidate();draw();},{candidate:true});}
   who.onchange=showCandidate;
  }
- const filters=el('div',null,c);filters.className='v82-progress-filters';const search=field(filters,'Rechercher un conducteur, chien ou niveau','','search'),kind=select(filters,'Afficher',[['ami','Examens AMI'],['legacy','Diplômes historiques'],['all','Tous']]);const list=el('div',null,c);
- function draw(){list.replaceChildren();const filtered=(kind.value==='ami'?amiRows:kind.value==='legacy'?legacyRows:rows).filter(r=>matchesSearch([person(clientMap.get(r.client_id)),dogs.find(d=>d.id===r.dog_id)?.name,r.level,r.certification_name].filter(Boolean).join(' '),search.value));
+ const filters=el('div',null,c);filters.className='v82-progress-filters';const search=field(filters,'Rechercher un conducteur, chien ou niveau','','search'),kind=select(filters,'Afficher',[['ami','Examens AMI'],['legacy','Diplômes historiques'],['all','Tous']]);const workflow=select(filters,'État de préparation AFC',[['all','Tous les états'],...Object.entries(v845ExamLabels)]);const list=el('div',null,c);
+ function draw(){list.replaceChildren();const filtered=(kind.value==='ami'?amiRows:kind.value==='legacy'?legacyRows:rows).filter(r=>workflow.value==='all'||(v82IsAmi(r)&&stateFor(r).key===workflow.value)).filter(r=>matchesSearch([person(clientMap.get(r.client_id)),dogs.find(d=>d.id===r.dog_id)?.name,r.level,r.certification_name].filter(Boolean).join(' '),search.value));
   if(!filtered.length)el('p','Aucun dossier correspondant.',list);
   for(const r of filtered){const card=el('article',null,list);card.className='card';el('h3',[person(clientMap.get(r.client_id)),dogs.find(d=>d.id===r.dog_id)?.name,r.certification_name].filter(Boolean).join(' · '),card);
    const badge=el('span',v743Label(r.result),card);badge.className='v742-status';badge.dataset.state=v743StatusValid(r.result)||'inactive';
    v743Line(card,'Niveau',r.level);v743Line(card,'Organisme',r.issuing_organization);v743Line(card,'Date',r.exam_date?v742Date(r.exam_date):null);v743Line(card,'Examinateur',r.examiner_name);if(!v82IsAmi(r)){v743Line(card,'N° de certificat',r.certificate_number);if(r.expiry_date)v743Line(card,'Expiration',v742Date(r.expiry_date));}
-   if(v82IsAmi(r)){if(r.result==='planned'&&v814CanUse(s)){const periods=memberMap.get(clientMap.get(r.client_id)?.person_id)||[];v743Badge(card,'AFC : '+(memberships===null?'contrôle serveur':v814State(periods,r.exam_date)),v814ValidAt(periods,r.exam_date)?'valid':'inactive');}v743Line(card,'Grille',r.ami_grid_reference||'Non renseignée');if(r.ami_score!=null)v743Line(card,'Score',r.ami_score+' / seuil '+(r.ami_min_score??'non renseigné'));v743Line(card,'Reconnaissance',v82Recognition[r.ami_recognition_status]||'Non renseignée');v743Line(card,'Tarif par binôme',v743Money(r.exam_fee));button(card,'Consulter / modifier',()=>edit(r));v832Dossier(card,s,r,live);}else el('p','Historique conservé — aucune équivalence AMI attribuée automatiquement.',card).className='v742-caption';
+   if(v82IsAmi(r)){if(r.result==='planned'&&v814CanUse(s)){const periods=memberMap.get(clientMap.get(r.client_id)?.person_id)||[];v743Badge(card,'AFC : '+(memberships===null?'contrôle serveur':v814State(periods,r.exam_date)),v814ValidAt(periods,r.exam_date)?'valid':'inactive');}v743Line(card,'Grille',r.ami_grid_reference||'Non renseignée');if(r.ami_score!=null)v743Line(card,'Score',r.ami_score+' / seuil '+(r.ami_min_score??'non renseigné'));v743Line(card,'Reconnaissance',v82Recognition[r.ami_recognition_status]||'Non renseignée');v743Line(card,'Tarif par binôme',v743Money(r.exam_fee));button(card,'Consulter / modifier',()=>edit(r));v845ExamCard(card,r,stateFor(r),edit);v832Dossier(card,s,r,live);}else el('p','Historique conservé — aucune équivalence AMI attribuée automatiquement.',card).className='v742-caption';
    v743Details(card,'Observations',r.observations);if(r.result==='passed'){v742AdminCertificate(card,s,r);button(card,'Ouvrir / imprimer le PDF',()=>v742Download(s,r,true));}
   }
  }
- search.oninput=kind.onchange=draw;draw();
+ search.oninput=kind.onchange=workflow.onchange=draw;draw();
 }

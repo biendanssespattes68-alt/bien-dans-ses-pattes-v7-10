@@ -65,6 +65,7 @@ async function v829Stages(c,s,g,own=null){
   // Load metadata first; large signatures are only loaded for the act of printing.
   v743Paged('stage_documents_v829',scope+'&select=id,participant_id,stage_id,space_id,signed_at,stage_title,participant_name,document_kind','signed_at.desc,id.asc')
  ]);
+ let links=null;if(admin){try{const loaded=await v743Paged('stage_trails_v845',scope+'&select='+v845LinkFields);if(Array.isArray(loaded)&&loaded.every(l=>l.space_id===s.id&&v743ValidId(l.training_record_id)&&v743ValidId(l.stage_id)&&v743ValidId(l.participant_id)))links=loaded;}catch{/* Stage register remains available before migration / on read failure. */}}
  if(!live())return;
  async function open(ids,cert){
   if(!live()||!ids.length||ids.some(i=>!v743ValidId(i)))throw Error('Documents indisponibles.');
@@ -111,13 +112,14 @@ async function v829Stages(c,s,g,own=null){
   const all=entries.filter(e=>e.stage_id===r.id),ended=Date.parse(r.end_at)<=Date.now(),started=Date.parse(r.start_at)<=Date.now();
   if(admin){
    el('strong',(ended?'Stage passé · attestations':r.published?'Publié':'Brouillon')+' · '+all.filter(e=>['confirmed','present'].includes(e.status)).length+'/'+r.capacity+' places confirmées',card);
+   v845StageSummary(card,r,all,latest,reports,links);
    if(!started||r.published)button(card,r.published?'Fermer le lien public':'Publier et ouvrir les inscriptions',async()=>{if(!live())return;if(started&&!r.published)throw Error('Le stage a commencé.');await api('stages_v829?'+scope+'&id=eq.'+v743Id(r.id),'PATCH',{published:!r.published});if(live())await render();});
    if(r.published&&!started){const a=el('a','Lien d’inscription externe',card);a.href=v829StageLink(r);a.target='_blank';a.rel='noopener noreferrer';button(card,'Copier le lien',async()=>{await navigator.clipboard.writeText(v829StageLink(r));notice('Lien copié.');});try{const q=el('details',null,card);el('summary','QR code du stage',q);const canvas=window.makeInscriptionQR(v829StageLink(r));canvas.style.cssText='display:block;width:200px;max-width:100%;height:auto';q.append(canvas);const download=el('a','Télécharger le QR code',q);download.href=canvas.toDataURL('image/png');download.download='qr-stage.png';}catch{}}
    const edit=el('details',null,card);el('summary','Modifier le stage',edit);const t=field(edit,'Intitulé',r.title),place=field(edit,'Lieu',r.location),descr=el('textarea',null,el('label','Présentation',edit));descr.value=r.description;
    button(edit,'Enregistrer',async()=>{if(!live())return;await api('stages_v829?'+scope+'&id=eq.'+v743Id(r.id),'PATCH',{title:t.value.trim(),location:place.value.trim(),description:descr.value.trim()});if(live())await render();});
    const signed=all.map(e=>latest.get(e.id)).filter(Boolean);if(signed.length)button(card,'Imprimer les certificats ('+signed.length+')',()=>open(signed.map(d=>d.id),true));
    el('h4','Participants',card);
-   if(ended)await manualForm(card,r);
+   if(ended)await manualForm(card,r);else if(!started)v845StageRegistration(card,s,r,getPupils,dogChoices,live);
   }else if(r.published&&!started){
    for(const profile of own){
     const signup=el('details',null,card);el('summary','M’inscrire avec '+profile.firstname,signup);
@@ -135,6 +137,7 @@ async function v829Stages(c,s,g,own=null){
     const action=async status=>{if(!live())return;await api('rpc/stage_status_v829','POST',{p_entry:entry.id,p_status:status});if(live())await render();};
     if(entry.status==='pending'){button(row,'Valider',()=>action('confirmed'));if(!started)button(row,'Refuser',()=>action('refused'));}
     if(entry.status==='confirmed'){if(started){button(row,'Présent',()=>action('present'));button(row,'Absent',()=>action('absent'));}else button(row,'Annuler la place',()=>action('refused'));}
+    if(entry.status==='present')v845StageTrailPanel(row,s,r,entry,links,live);
     if(entry.status==='present'&&ended){
      if(entry.participant_source==='manual_pupil'&&!latest.has(entry.id)){
       const assoc=el('details',null,row);el('summary','Renseigner le chien (facultatif)',assoc);

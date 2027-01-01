@@ -584,3 +584,7 @@ body[data-theme=dark] #v842-network[data-state=restored]{background:#203c30;colo
 .v842-draft{font-size:.85rem;color:var(--deep);line-height:1.4}
 .v842-conflict{border-left:3px solid #d5a042;padding-left:9px;font-weight:600;overflow-wrap:anywhere}
 @media(max-width:700px){#v842-network button,.v842-recovery button{width:100%;text-align:left}}
+
+/* V8.45 — concise AMI readiness, follows structure and theme colors. */
+.v845-exam-readiness{border-inline-start:3px solid currentColor;padding:.75rem .9rem;margin:.75rem 0;background:rgba(127,127,127,.075);border-radius:.5rem;overflow-wrap:anywhere;}
+.v845-exam-readiness details{margin:.5rem 0}.v845-exam-readiness ul{padding-inline-start:1.4rem;margin:.5rem 0}.v845-exam-readiness button{max-width:100%;white-space:normal;}
