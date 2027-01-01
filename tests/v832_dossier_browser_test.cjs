@@ -16,7 +16,7 @@ const root=path.resolve(__dirname,'..'),sid='00000000-0000-4000-8000-00000000000
   await page.addScriptTag({content:helpers+'\n'+app.slice(app.indexOf('function normSearch('),app.indexOf('function parseGPX('))});
   for(const f of ['student-v742.js','dossier-v743.js','afc-v814.js','ami-dossier-v832.js','workflows-v845.js','progression-v82.js'])await page.addScriptTag({path:path.join(root,f)});
   await page.evaluate(()=>v82AmiExams($('content'),space,generation));
-  await page.getByText('Dossier AFC à assembler / transmettre',{exact:true}).waitFor();
+  await page.locator('.v845-exam-readiness').getByText('Dossier AFC à assembler / transmettre',{exact:true}).waitFor();
   await page.getByLabel('État de préparation AFC').selectOption('ready');await page.getByText('Aucun dossier correspondant.').waitFor();await page.getByLabel('État de préparation AFC').selectOption('assemble');
   await page.getByRole('button',{name:'Déclarer la transmission réelle'}).click();const transmission=page.locator('.v82-exam-form');assert.equal(await transmission.getByLabel('Suivi de reconnaissance').inputValue(),'submitted');assert.equal(await transmission.getByLabel('Date de transmission AMI / AFC').inputValue(),'');
   await transmission.getByRole('button',{name:'Enregistrer le dossier AMI'}).click();await page.waitForFunction(()=>document.querySelector('.notice').textContent.includes('date réelle de transmission'));assert.equal(await page.evaluate(()=>writes.length),0);await transmission.getByRole('button',{name:'Fermer',exact:true}).click();
