@@ -14,10 +14,16 @@ function v846Check(s,live,revision=v846Revision){
  if(!live()||!v846ScopeKey||v846ScopeKey!==v846Key(s)||revision!==v846Revision)throw Error('Compte ou structure changé : pochette non disponible.');
 }
 function v846Size(list=[...v846Files.values()]){return list.reduce((n,x)=>n+x.file.size,0);}
+// Reuse only the exact verified PDF in this account and session.
+function v846Cached(s,row,live){
+ if(!live()||!v846ScopeKey||v846ScopeKey!==v846Key(s)||!v812ValidRow(row,s,row?.doc_key))return null;
+ const item=v846Files.get(row.doc_key);
+ return item&&item.row.id===row.id&&item.row.sha256===row.sha256&&item.file.name===row.file_name&&item.file.size===row.size_bytes?item.file:null;
+}
 function v846Fit(row){const prior=v846Files.get(row.doc_key);return v846Files.size+(prior?0:1)<=v846MaxFiles&&v846Size()-(prior?.file.size||0)+row.size_bytes<=v846MaxBytes;}
 async function v846Prepare(s,doc,row,live,progress=()=>{}){
  v846Check(s,live);if(!doc||typeof doc.title!=='string'||!doc.title.trim()||doc.title.length>180||doc.doc_key!==row?.doc_key||!v812ValidRow(row,s,row.doc_key))throw Error('Document hors périmètre.');
- const prior=v846Files.get(row.doc_key);if(prior?.row.id===row.id&&prior.row.sha256===row.sha256)return prior;
+ const prior=v846Files.get(row.doc_key);if(v846Cached(s,row,live))return prior;
  if(!v846Fit(row))throw Error('Pochette limitée à 20 fichiers et 32 Mo. Retire un support ou télécharge-le séparément.');
  const rev=v846Revision;const active=()=>live()&&v846Key(s)===v846ScopeKey&&rev===v846Revision;
  const file=await v812File(s,row,active,progress);v846Check(s,live,rev);
@@ -62,23 +68,37 @@ function v846Mount(parent,s,live,compact=false){
  if(!v846Scope(s))return {refresh:()=>{}};
  const box=el('details',null,parent);box.className='card v846-pocket';box.id='v846-pocket';box.open=!compact;
  const summary=el('summary','Pochette terrain',box),target=el('div',null,box);
+ let search='';
+ function filterList(list,count,query){
+  search=query.value;let visible=0;
+  for(const line of list.querySelectorAll('.v846-support')){
+   const match=v846Matches(search,line.dataset.search);line.hidden=!match;if(match)visible++;
+  }
+  count.textContent=visible+' support(s) affiché(s)';
+ }
  function refresh(){
   if(!live()||v846Key(s)!==v846ScopeKey)return;
   const items=[...v846Files.values()];summary.textContent='Pochette terrain · '+items.length+' support(s)';target.replaceChildren();
   el('p','Précharge tes PDF quand le réseau fonctionne. Ils restent consultables dans cette session même sans connexion ; fermeture, actualisation, changement de structure ou déconnexion vident la pochette.',target).className='v742-caption';
+  if(compact&&typeof v815Open==='function')button(target,'Accéder à Mes formations',()=>{v846Check(s,live);return v815Open(s);});
   if(!items.length){el('p',compact?'Prépare tes supports dans Mes formations avant la séance.':'Ajoute un support depuis les fiches ci-dessous, ou prépare les PDF instructeur et traceur en un clic.',target);return;}
   el('p',(v846Size()/1048576).toFixed(1).replace('.',',')+' Mo · versions vérifiées lors du chargement.',target).className='v742-caption';
   const actions=el('div',null,target);actions.className='v812-actions';
   button(actions,'Télécharger la pochette ZIP',async()=>{await v846DownloadZip(s,live);notice('ZIP téléchargé. Décompresse-le sur ton appareil avant de partir.');});
   button(actions,'Vider la pochette',()=>{v846Check(s,live);v846Files.clear();v846Revision++;for(const url of v846OpenUrls)URL.revokeObjectURL(url);v846OpenUrls.clear();refresh();});
   el('p','Le ZIP et les PDF téléchargés restent sur ton appareil après déconnexion : utilise un téléphone privé et supprime les copies si nécessaire.',target).className='v742-caption';
+  const query=field(target,'Rechercher dans la pochette',search,'search');query.placeholder='Titre ou nom du PDF';
+  const count=el('p','',target);count.className='v742-caption';count.setAttribute('role','status');
+  const list=el('div',null,target);
+  query.oninput=()=>filterList(list,count,query);
   for(const item of items){
-   const line=el('div',null,target);line.className='v846-support';el('strong',item.title,line);el('p',item.file.name+' · '+v742Timestamp(item.row.published_at),line).className='v742-caption v846-file';
+   const line=el('div',null,list);line.className='v846-support';line.dataset.search=item.title+' '+item.file.name;el('strong',item.title,line);el('p',item.file.name+' · '+v742Timestamp(item.row.published_at),line).className='v742-caption v846-file';
    const b=el('div',null,line);b.className='v812-actions';
    button(b,'Ouvrir hors connexion',()=>v846Open(s,item,live));
    button(b,'Télécharger ce PDF',()=>{v846Check(s,live);if(v846Files.get(item.row.doc_key)!==item)throw Error('Support retiré.');v812SaveFile(item.file);});
-   button(b,'Retirer',()=>{v846Check(s,live);v846Files.delete(item.row.doc_key);refresh();});
+   button(b,'Retirer',()=>{v846Check(s,live);v846Files.delete(item.row.doc_key);v846Revision++;refresh();});
   }
+  filterList(list,count,query);
  }
  refresh();return {refresh};
 }
