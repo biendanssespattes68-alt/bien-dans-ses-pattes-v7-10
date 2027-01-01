@@ -71,6 +71,7 @@ async function v84Terrain(c,s,g){
  if(!v84Selection||v84Selection.user!==uid||v84Selection.space!==s.id)v84Selection={user:uid,space:s.id,day:'',id:null};
  const state=v84Selection;
  const shell=el('section',null,c);shell.className='v84-terrain';
+ if(typeof v846Mount==='function')v846Mount(shell,s,live,true);
  const filter=el('div',null,shell);filter.className='card v84-filter';
  const nav=el('div',null,filter);nav.className='v84-actions';
  const date=field(filter,'Choisir une date',state.day,'date');

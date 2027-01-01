@@ -588,3 +588,6 @@ body[data-theme=dark] #v842-network[data-state=restored]{background:#203c30;colo
 /* V8.45 — concise AMI readiness, follows structure and theme colors. */
 .v845-exam-readiness{border-inline-start:3px solid currentColor;padding:.75rem .9rem;margin:.75rem 0;background:rgba(127,127,127,.075);border-radius:.5rem;overflow-wrap:anywhere;}
 .v845-exam-readiness details{margin:.5rem 0}.v845-exam-readiness ul{padding-inline-start:1.4rem;margin:.5rem 0}.v845-exam-readiness button{max-width:100%;white-space:normal;}
+
+/* V8.46 — private temporary teaching pocket */
+.v846-pocket{margin:0 0 1rem;overflow-wrap:anywhere}.v846-pocket summary{font-weight:700;cursor:pointer;min-height:44px;display:list-item;padding:.35rem 0}.v846-support{padding:.75rem 0;border-top:1px solid rgba(127,127,127,.23)}.v846-file{overflow-wrap:anywhere}.v846-toolbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));align-items:end;gap:.7rem;margin:0 0 1rem}.v846-toolbar label{min-width:0;margin:0}.v846-toolbar input,.v846-toolbar select{max-width:100%;width:100%;min-width:0}.v846-toolbar button,.v846-pocket button{white-space:normal;max-width:100%}.v815-course[hidden],.v812-card[hidden]{display:none!important}

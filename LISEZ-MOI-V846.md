@@ -1,0 +1,6 @@
+# V8.46 Signature — Pochette pédagogique terrain
+
+- Dans Mes formations, recherche par titre/nom du PDF et filtre par parcours. Ajout individuel de la dernière version de chaque support et préchargement en un clic des PDF instructeur/traceur.
+- Pochette consultable dans Mes formations et Mode terrain, limitée à 20 PDF / 32 Mo en mémoire de l'onglet. Chaque PDF est vérifié (signature, blocs, taille, SHA-256) par le lecteur privé existant. Aucun cache persistant de PDF et aucun envoi automatique. Le changement de structure, de compte, la fermeture/actualisation de la page ou la déconnexion efface la pochette. Les documents déjà ouverts dans un lecteur distinct ou téléchargés restent sous le contrôle de l'appareil.
+- Téléchargement individuel ou ZIP non chiffré, à décompresser sur son appareil privé avant de partir ; permet l'accès depuis le lecteur PDF du téléphone même si l'application ne peut plus redémarrer hors ligne. Le ZIP conserve exactement les PDF téléchargés, avec des noms ASCII numérotés et sans chemins.
+- Les supports privés ne figurent pas dans le dépôt Git, aucune URL publique, aucun changement des RLS existantes, aucune migration, aucun changement de dossier élève/forfait/GPX.

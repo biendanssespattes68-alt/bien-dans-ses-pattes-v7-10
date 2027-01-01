@@ -46,6 +46,23 @@ const gpx=Buffer.from('<?xml version="1.0"?><gpx xmlns="http://www.topografix.co
  await traceur.getByText('Ajouter un document',{exact:true}).click();await traceur.getByLabel('Titre du document').fill('Guide fictif');const pdf=Buffer.from('%PDF-1.4\n%%EOF');await traceur.locator('input[type=file]').setInputFiles({name:'guide-fictif.pdf',mimeType:'application/pdf',buffer:pdf});await traceur.getByRole('button',{name:'Enregistrer le document'}).click();
  await content.getByText('Guide fictif',{exact:true}).waitFor();await traceur.getByText('PDF disponible',{exact:true}).waitFor();
  const [download]=await Promise.all([page.waitForEvent('download'),traceur.getByRole('button',{name:'Télécharger',exact:true}).click()]);assert.equal(download.suggestedFilename(),'guide-fictif.pdf');assert.equal(db.versions[0].sha256,crypto.createHash('sha256').update(pdf).digest('hex'));
+ // Prepare the teaching PDF with a real, byte-verified in-memory download.
+ const pocket=content.locator('#v846-pocket');
+ await content.getByLabel('Rechercher un support pédagogique').fill('Guide fictif');
+ assert.equal(await traceur.isVisible(),true);assert.equal(await ami.isVisible(),false);
+ await content.getByLabel('Rechercher un support pédagogique').fill('');
+ await content.getByRole('button',{name:'Préparer les PDF instructeur et traceur',exact:true}).click();
+ await pocket.getByText('Guide fictif',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>v846Files.size),1);
+ await page.setViewportSize({width:390,height:844});assert.ok(await pocket.evaluate(x=>x.scrollWidth<=x.clientWidth+2));
+ await page.setViewportSize({width:1280,height:850});
+ await page.context().setOffline(true);
+ const [offlinePdf]=await Promise.all([page.waitForEvent('download'),pocket.getByRole('button',{name:'Télécharger ce PDF',exact:true}).click()]);assert.equal(offlinePdf.suggestedFilename(),'guide-fictif.pdf');assert.ok(fs.readFileSync(await offlinePdf.path()).equals(pdf));
+ const [offlineZip]=await Promise.all([page.waitForEvent('download'),pocket.getByRole('button',{name:'Télécharger la pochette ZIP'}).click()]);assert.match(offlineZip.suggestedFilename(),/^Pochette-terrain-BDSP-\d{4}-\d{2}-\d{2}\.zip$/);const zipBytes=fs.readFileSync(await offlineZip.path());assert.equal(zipBytes.readUInt32LE(0),0x04034b50);assert.ok(zipBytes.includes(pdf));
+ await page.context().setOffline(false);
+ await nav.getByRole('button',{name:'Mode terrain',exact:true}).click();await content.locator('#v846-pocket summary').click();await content.locator('#v846-pocket').getByText('Guide fictif',{exact:true}).waitFor();
+ await page.context().setOffline(true);const [fieldPdf]=await Promise.all([page.waitForEvent('download'),content.locator('#v846-pocket').getByRole('button',{name:'Télécharger ce PDF',exact:true}).click()]);assert.ok(fs.readFileSync(await fieldPdf.path()).equals(pdf));await page.context().setOffline(false);
+ await nav.getByRole('button',{name:'Mes formations',exact:true}).click();await traceur.getByText('PDF disponible',{exact:true}).waitFor();await traceur.getByRole('button',{name:'Ajouter à la pochette terrain',exact:true}).click();
+ assert.equal(await page.evaluate(()=>v846Files.size),1);
  db.versions.push({id:id(18),space_id:space,doc_key:'formation',file_name:'AMI-fictif.pdf',size_bytes:pdf.length,sha256:crypto.createHash('sha256').update(pdf).digest('hex'),chunk_count:1,published:true,published_at:time,created_at:time});
  await content.getByRole('button',{name:'Actualiser les documents'}).click();
  await ami.getByText('AMI-fictif.pdf',{exact:true}).waitFor();
@@ -72,7 +89,7 @@ const gpx=Buffer.from('<?xml version="1.0"?><gpx xmlns="http://www.topografix.co
  await content.getByRole('button',{name:'Modifier la piste'}).click();await content.getByText('GPX enregistrés chargés.',{exact:true}).waitFor();
  await content.getByRole('button',{name:'Annuler',exact:true}).click();
  const pop=page.waitForEvent('popup');await content.getByRole('button',{name:'Bilan PDF de la piste'}).click();const report=await pop;await report.getByText('Chien : Charlotte').waitFor();assert.ok((await report.locator('body').innerText()).includes('Localisation : Lieu fictif'));await report.close();
- await page.locator('#space').selectOption('ucrpd');assert.equal(await nav.getByRole('button',{name:'Mes formations',exact:true}).count(),0);assert.equal(await nav.getByRole('button',{name:'Mes pistes personnelles',exact:true}).count(),0);
+ await page.locator('#space').selectOption('ucrpd');assert.equal(await page.evaluate(()=>v846Files.size),0);assert.equal(await nav.getByRole('button',{name:'Mes formations',exact:true}).count(),0);assert.equal(await nav.getByRole('button',{name:'Mes pistes personnelles',exact:true}).count(),0);
  await page.locator('#logout').click();ownerMode=false;await page.locator('#space').selectOption('bdsp');await page.locator('input[type=email]').fill('other@example.invalid');await page.locator('input[type=password]').fill('fixture');await page.getByRole('button',{name:'Se connecter'}).click();await nav.getByRole('button',{name:'Tableau de bord'}).waitFor();
  assert.equal(await nav.getByRole('button',{name:'Mes formations',exact:true}).count(),0);assert.equal(await nav.getByRole('button',{name:'Mes pistes personnelles',exact:true}).count(),0);assert.deepEqual(errors,[]);
  console.log('PASS : catalogue 4 parcours, PDF original importé/téléchargé, partage GPX sauvegardé, échec sans perte, doublon ignoré, deuxième navigateur, reconnexion, affectation à Charlotte, historique, bilan, restriction propriétaire et structure, aucune écriture de présence ou forfait.');

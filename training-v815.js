@@ -52,13 +52,29 @@ async function v815Library(c,s,g){
  const uid=session.user.id,live=()=>v743Live(s,g,uid)&&v815CanUse(s)&&current===v815Module&&c.isConnected;
  const intro=el('div',null,c);intro.className='v812-intro';el('strong','Centre de formation · Bien dans ses pattes',intro);
  el('p','Tes supports originaux, programmes, évaluations et modèles, réservés à ton compte administrateur. Les référentiels AMI restent séparés.',intro);
+ const pocket=v846Mount(c,s,live);
+ const toolbar=el('div',null,c);toolbar.className='v846-toolbar card';
+ const query=field(toolbar,'Rechercher un support pédagogique','','search'),courseFilter=select(toolbar,'Parcours',[['all','Tous les parcours'],...v815Courses.map(x=>[x[0],x[1]])]);
+ const count=el('p','',toolbar);count.setAttribute('role','status');let candidates=[];
+ const prepareAll=button(toolbar,'Préparer les PDF instructeur et traceur',async()=>{
+  if(!live()||!candidates.length)throw Error('Catalogue en ligne indisponible.');let n=0;
+  try{for(const {d,row} of candidates){await v846Prepare(s,d,row,live,(a,b)=>{if(live())count.textContent='Préparation '+(n+1)+'/'+candidates.length+' · '+a+'/'+b;});n++;pocket.refresh();}if(live())notice(n+' supports prêts dans la pochette terrain.');}catch(e){if(live()){pocket.refresh();notice(n+' support(s) préparé(s) ; '+e.message);}}finally{if(live())applyFilter();}
+ });prepareAll.disabled=true;
  const status=el('p','Chargement du catalogue…',c);status.setAttribute('role','status');
  const container=el('div',null,c);container.className='v815-courses';
  let serial=0;
+ function applyFilter(){
+  if(!live())return;let shown=0;for(const panel of container.querySelectorAll('.v815-course')){
+   const courseOk=courseFilter.value==='all'||courseFilter.value===panel.dataset.course;let matches=0;
+   for(const card of panel.querySelectorAll('.v812-card')){const ok=courseOk&&v846Matches(query.value,card.dataset.search||'');card.hidden=!ok;if(ok)matches++;}
+   panel.hidden=!courseOk||(!!query.value.trim()&&!matches);shown+=matches;
+  }count.textContent=shown+' support(s) affiché(s)';
+ }
+ query.oninput=courseFilter.onchange=applyFilter;
  function progressText(status,text){if(live())status.textContent=text;}
  async function checkPDF(f){if(!f||f.size>v812Max||!await v742PdfBytes(f)||!/\.pdf$/i.test(f.name)||f.name.length>240||/[\\/\x00-\x1f\x7f]/.test(f.name))throw Error('Sélectionne le PDF original (20 Mo maximum).');}
  async function reload(){
-  const mine=++serial;container.replaceChildren();status.textContent='Chargement du catalogue…';
+  const mine=++serial;container.replaceChildren();candidates=[];prepareAll.disabled=true;status.textContent='Chargement du catalogue…';
   try{
    const docs=await v815Load(s);if(!live()||mine!==serial)return;
    // Load each document’s latest five published versions; data is scoped by
@@ -73,8 +89,9 @@ async function v815Library(c,s,g){
    if(!live()||mine!==serial)return;
    if(!Array.isArray(amiRows)||amiRows.some(r=>!v812ValidRow(r,s,'formation')))throw Error('Document AMI incohérent.');
    status.textContent=(docs.length+(amiRows.length?1:0))+' document(s) · '+(docs.filter(d=>versions.get(d.doc_key).length).length+(amiRows.length?1:0))+' PDF disponible(s).';
+   candidates=docs.filter(d=>['instructeur','traceur'].includes(d.course)&&versions.get(d.doc_key)?.length).map(d=>({d,row:versions.get(d.doc_key)[0]}));prepareAll.disabled=!candidates.length;
    for(const [course,label,program,additional] of v815Courses){
-    const panel=el('section',null,container);panel.className='v815-course';
+    const panel=el('section',null,container);panel.className='v815-course';panel.dataset.course=course;
     const head=el('div',null,panel);head.className='v815-heading';
     el('h3',label,head);const links=el('div',null,head);links.className='v812-actions';
     if(program)v815Link(links,'Voir le programme public BDSP',program);
@@ -98,10 +115,11 @@ async function v815Library(c,s,g){
      if(live()){await reload();notice('Document de formation enregistré.');}
     });
    }
-  }catch(e){if(live()&&mine===serial){container.replaceChildren();status.textContent='Catalogue indisponible : '+e.message;}}
+   applyFilter();
+  }catch(e){if(live()&&mine===serial){container.replaceChildren();candidates=[];prepareAll.disabled=true;status.textContent='Catalogue indisponible : '+e.message;applyFilter();}}
  }
  function card(parent,d,rows,amiSlot=false){
-  const r=rows[0],source=v815Source(d.source_url),article=el('article',null,parent);article.className='card v812-card';
+  const r=rows[0],source=v815Source(d.source_url),article=el('article',null,parent);article.className='card v812-card';article.dataset.search=[d.title,r?.file_name||''].join(' ');
   const heading=el('div',null,article);heading.className='v812-head';v743Badge(heading,r?'PDF disponible':source?'Source liée':'PDF à déposer',r?'valid':'inactive');
   el('h4',d.title,article);
   if(r){el('p',r.file_name,article).className='v812-filename';el('p',(r.size_bytes/1048576).toFixed(2).replace('.',',')+' Mo · '+v742Timestamp(r.published_at),article).className='v742-caption';}
@@ -127,7 +145,7 @@ async function v815Library(c,s,g){
     }else{v812SaveFile(f);progressText(info,'PDF téléchargé : joins-le à ton e-mail ou message.');}
    });
   }
-  if(r)pdfActions(actions,r);
+  if(r){pdfActions(actions,r);button(actions,'Ajouter à la pochette terrain',async()=>{try{await v846Prepare(s,d,r,live,progress);if(live()){pocket.refresh();progressText(info,'PDF vérifié, prêt pour la pochette terrain.');}}catch(e){progressText(info,e.message);throw e;}});}
   if(source)v815Link(actions,v826ProgramUrls.has(source)?'Consulter le programme BDSP':source.includes('www.canva.com/')?'Ouvrir la source Canva':'Ouvrir la source Google',source);
   const deposit=el('details',null,article);el('summary',r?'Déposer une nouvelle version':'Importer le PDF original',deposit);
   const file=el('input',null,el('label','PDF (20 Mo maximum)',deposit));file.type='file';file.accept='application/pdf,.pdf';
