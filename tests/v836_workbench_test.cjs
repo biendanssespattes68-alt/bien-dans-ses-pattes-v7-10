@@ -26,3 +26,7 @@ run('v821Epoch++;v836BeforeRender(club,modules[1])');assert.equal(scrolls.length
 run('v836BeforeRender(club,modules[0])');assert.equal(ctx.document.body.dataset.v836View,'module');
 run('v836Reset()');assert.equal(ctx.document.body.dataset.v836View,undefined);assert.equal(run('v836View'),null);assert.equal(run('v836Dossier'),null);
 console.log('PASS : préférences locales, tri complet, salutation Paris, isolation utilisateur/structure/module/session et remise à zéro.');
+
+require('./v840_audit_test.cjs');
+
+require('./v841_sms_test.cjs');
