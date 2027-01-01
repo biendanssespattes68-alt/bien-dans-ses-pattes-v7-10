@@ -59,6 +59,20 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
  assert.equal(await page.locator('.v834-missing select').inputValue(),'');assert.equal(writes.length,0);
  dogs.pop();
  await page.getByRole('button',{name:'Retour au tableau de bord',exact:false}).click();await prep.getByText('Marc Test',{exact:true}).waitFor();assert.equal(await group.getByRole('button',{name:'Terrain',exact:true}).getAttribute('aria-pressed'),'true');
+ // Navigation locale : la recherche n'influence ni les droits ni les raccourcis.
+ const menu=page.locator('#mobile-nav [data-menu]'),nav=page.locator('#nav'),navSearch=nav.getByLabel('Rechercher un module');
+ await menu.click();await navSearch.waitFor();assert.equal(await menu.getAttribute('aria-expanded'),'true');
+ await navSearch.fill('referentiels ami');
+ assert.equal(await nav.locator('button[data-module]:visible').count(),1);
+ assert.equal(await nav.locator('button[data-module]:visible').first().getAttribute('data-module'),'Référentiels AMI');
+ assert.equal(await page.locator('#mobile-nav button').count(),5);
+ await navSearch.fill('module inexistant');await nav.getByText('Aucun module trouvé',{exact:true}).waitFor();
+ await nav.getByRole('button',{name:'Effacer la recherche'}).click();assert.equal(await navSearch.inputValue(),'');assert.equal(await menu.getAttribute('aria-expanded'),'true');
+ await navSearch.fill('certificat');await navSearch.press('Escape');assert.equal(await navSearch.inputValue(),'');assert.equal(await menu.getAttribute('aria-expanded'),'true');
+ await navSearch.press('Escape');assert.equal(await menu.getAttribute('aria-expanded'),'false');assert.equal(await menu.evaluate(b=>document.activeElement===b),true);
+ await menu.click();await navSearch.fill('gpx');await page.locator('#v838-menu-backdrop').click({position:{x:10,y:10}});assert.equal(await menu.getAttribute('aria-expanded'),'false');
+ await menu.click();assert.equal(await navSearch.inputValue(),'');await menu.click();
+ assert.equal(writes.length,0);
  await page.locator('#mobile-nav').getByRole('button',{name:'Binômes'}).click();const search=page.getByLabel('Rechercher un binôme');await page.getByText('Chiens : Théa · Berger',{exact:true}).waitFor();await search.fill('elodie thea');assert.equal(await page.locator('#content .card').filter({hasText:'Marc Test'}).count(),0);assert.equal(await page.getByText('CHIEN INTERDIT',{exact:false}).count(),0);await page.locator('#content .card').filter({hasText:'Élodie Test'}).getByRole('button',{name:'Consulter la fiche complète'}).click();await page.locator('.v743-dossier-header').getByRole('heading',{name:'Élodie Test'}).waitFor();await page.getByText('Fiche complète chargée',{exact:false}).waitFor();
  const rail=page.getByRole('navigation',{name:'Rubriques de la fiche'}),jump=rail.getByLabel('Aller à une rubrique');
  await jump.selectOption({label:'Diplômes et certificats'});
