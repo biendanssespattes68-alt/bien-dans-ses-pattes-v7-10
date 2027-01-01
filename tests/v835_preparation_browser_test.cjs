@@ -1,7 +1,7 @@
 'use strict';
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const root=path.resolve(__dirname,'..'),id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
-const sid=id(1),oid=id(2),a=id(3),b=id(4),c=id(5),dog=id(6),party=id(7),se=id(8),foreignDog=id(9),foreignSe=id(10);
+const sid=id(1),oid=id(2),a=id(3),b=id(4),c=id(5),dog=id(6),party=id(7),se=id(8),foreignDog=id(9),foreignSe=id(10),third=id(13);
 const owner=fs.readFileSync(path.join(root,'dossier-v743.js'),'utf8').match(/const v743Owner='([^']+)'/)[1];
 const clients=[{id:a,space_id:sid,firstname:'Élodie',lastname:'Test',active:true},{id:b,space_id:sid,firstname:'Marc',lastname:'Test',active:true},{id:c,space_id:oid,firstname:'AUTRE STRUCTURE',active:true}];
 const dogs=[{id:dog,client_id:a,name:'Théa',breed:'Berger',active:true},{id:foreignDog,client_id:c,name:'CHIEN INTERDIT',active:true}];
@@ -15,8 +15,8 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
  await page.route('**/*',async route=>{
   const u=new URL(route.request().url());if(u.origin===origin)return route.continue();const table=u.pathname.split('/').pop(),q=u.searchParams,method=route.request().method();let value;
   if(u.pathname==='/auth/v1/token')value={access_token:'fictitious',refresh_token:'fictitious',expires_in:3600,user:{id:owner}};
-  else if(table==='space_memberships')value=[{space_id:sid,role:'admin'},{space_id:oid,role:'admin'}];
-  else if(table==='spaces')value=[{id:sid,slug:'bdsp',name:'Bien dans ses pattes'},{id:oid,slug:'ucrpd',name:'UCRPD Grand Est'}];
+  else if(table==='space_memberships')value=[{space_id:sid,role:'admin'},{space_id:oid,role:'admin'},{space_id:third,role:'admin'}];
+  else if(table==='spaces')value=[{id:sid,slug:'bdsp',name:'Bien dans ses pattes'},{id:oid,slug:'ucrpd',name:'UCRPD Grand Est'},{id:third,slug:'tcec',name:'TCEC Altkirch'}];
   else if(table==='get_dashboard_stats')value={active_clients:2,active_dogs:1,upcoming_sessions:1};
   else if(['clients','dogs','sessions','session_participants'].includes(table)){
    if(method!=='GET')writes.push(table);
@@ -42,6 +42,27 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
  await page.locator('#theme').click();assert.equal(await page.locator('body').getAttribute('data-theme'),'dark');
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  await page.locator('#theme').click();
+ // V8.39 — appearance settings are local and separate from the workbench's shortcut order.
+ const appearanceDialog=page.getByRole('dialog',{name:'Personnaliser l’apparence'}),appearanceMenu=page.locator('#mobile-nav [data-menu]');
+ await appearanceMenu.click();await page.locator('#mobile-actions').getByRole('button',{name:'Apparence',exact:true}).click();
+ await appearanceDialog.waitFor();assert.equal(await appearanceMenu.getAttribute('aria-expanded'),'false');
+ const brand=await page.locator('body').evaluate(b=>getComputedStyle(b).getPropertyValue('--brand-action').trim());
+ assert.equal(brand,'#954413');
+ await appearanceDialog.getByRole('radio',{name:/Terrain/}).check();
+ assert.equal(await page.locator('body').getAttribute('data-v839-density'),'terrain');
+ assert.equal(await page.evaluate(()=>localStorage.getItem('interface-density-v839')),'terrain');
+ assert.ok(await page.locator('#content .v836-actions button').first().evaluate(b=>b.getBoundingClientRect().height>=90));
+ await appearanceDialog.getByRole('radio',{name:'Sombre',exact:true}).check();
+ assert.equal(await page.locator('body').getAttribute('data-theme'),'dark');
+ await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});await appearanceDialog.getByRole('radio',{name:'Auto',exact:true}).check();
+ assert.equal(await page.locator('body').getAttribute('data-theme'),'light');await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
+ await page.waitForFunction(()=>document.body.dataset.theme==='dark');
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+ await appearanceDialog.getByRole('button',{name:'Fermer l’apparence'}).click();await page.waitForFunction(()=>document.activeElement?.hasAttribute('data-menu'));
+ await appearanceMenu.click();await page.locator('#mobile-actions').getByRole('button',{name:'Apparence',exact:true}).click();assert.equal(await appearanceDialog.getByRole('radio',{name:/Terrain/}).isChecked(),true);assert.equal(await appearanceDialog.getByRole('radio',{name:'Auto',exact:true}).isChecked(),true);
+ await appearanceDialog.getByRole('button',{name:'Réinitialiser'}).click();
+ assert.equal(await page.locator('body').getAttribute('data-theme'),'light');assert.equal(await page.locator('body').getAttribute('data-v839-density'),'signature');
+ await appearanceDialog.getByRole('button',{name:'Fermer l’apparence'}).click();assert.equal((await order())[2],'gpx');assert.equal(writes.length,0);
  const prep=page.locator('.v835-preparation');await prep.getByText('Marc Test',{exact:true}).waitFor();await prep.getByText('Chien non associé',{exact:true}).waitFor();await prep.getByText('4 places réservées pour 1 conducteur (simulation)',{exact:true}).waitFor();await prep.getByText('1 inscription(s) interne(s)',{exact:true}).waitFor();assert.equal(await prep.getByText('SÉANCE INTERDITE',{exact:true}).count(),0);
  await prep.getByRole('button',{name:'Ouvrir la fiche de Marc Test'}).click();await page.locator('.v743-dossier-header').getByRole('heading',{name:'Marc Test',exact:true}).waitFor();await page.getByText('Fiche complète chargée',{exact:false}).waitFor();
  const alert=page.locator('.v836-dossier-alert');await alert.getByText('Aucun chien actif · 1 inscription(s) sans chien associé').waitFor();
@@ -59,6 +80,20 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
  assert.equal(await page.locator('.v834-missing select').inputValue(),'');assert.equal(writes.length,0);
  dogs.pop();
  await page.getByRole('button',{name:'Retour au tableau de bord',exact:false}).click();await prep.getByText('Marc Test',{exact:true}).waitFor();assert.equal(await group.getByRole('button',{name:'Terrain',exact:true}).getAttribute('aria-pressed'),'true');
+ // Navigation locale : la recherche n'influence ni les droits ni les raccourcis.
+ const menu=page.locator('#mobile-nav [data-menu]'),nav=page.locator('#nav'),navSearch=nav.getByLabel('Rechercher un module');
+ await menu.click();await navSearch.waitFor();assert.equal(await menu.getAttribute('aria-expanded'),'true');
+ await navSearch.fill('referentiels ami');
+ assert.equal(await nav.locator('button[data-module]:visible').count(),1);
+ assert.equal(await nav.locator('button[data-module]:visible').first().getAttribute('data-module'),'Référentiels AMI');
+ assert.equal(await page.locator('#mobile-nav button').count(),5);
+ await navSearch.fill('module inexistant');await nav.getByText('Aucun module trouvé',{exact:true}).waitFor();
+ await nav.getByRole('button',{name:'Effacer la recherche'}).click();assert.equal(await navSearch.inputValue(),'');assert.equal(await menu.getAttribute('aria-expanded'),'true');
+ await navSearch.fill('certificat');await navSearch.press('Escape');assert.equal(await navSearch.inputValue(),'');assert.equal(await menu.getAttribute('aria-expanded'),'true');
+ await navSearch.press('Escape');assert.equal(await menu.getAttribute('aria-expanded'),'false');assert.equal(await menu.evaluate(b=>document.activeElement===b),true);
+ await menu.click();await navSearch.fill('gpx');await page.locator('#v838-menu-backdrop').click({position:{x:10,y:10}});assert.equal(await menu.getAttribute('aria-expanded'),'false');
+ await menu.click();assert.equal(await navSearch.inputValue(),'');await menu.click();
+ assert.equal(writes.length,0);
  await page.locator('#mobile-nav').getByRole('button',{name:'Binômes'}).click();const search=page.getByLabel('Rechercher un binôme');await page.getByText('Chiens : Théa · Berger',{exact:true}).waitFor();await search.fill('elodie thea');assert.equal(await page.locator('#content .card').filter({hasText:'Marc Test'}).count(),0);assert.equal(await page.getByText('CHIEN INTERDIT',{exact:false}).count(),0);await page.locator('#content .card').filter({hasText:'Élodie Test'}).getByRole('button',{name:'Consulter la fiche complète'}).click();await page.locator('.v743-dossier-header').getByRole('heading',{name:'Élodie Test'}).waitFor();await page.getByText('Fiche complète chargée',{exact:false}).waitFor();
  const rail=page.getByRole('navigation',{name:'Rubriques de la fiche'}),jump=rail.getByLabel('Aller à une rubrique');
  await jump.selectOption({label:'Diplômes et certificats'});
@@ -69,7 +104,23 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  await page.setViewportSize({width:1280,height:850});
  await page.locator('#nav').getByRole('button',{name:'Tableau de bord',exact:true}).click();await workbench.waitFor();assert.equal((await order())[2],'gpx');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
- await page.locator('#space').selectOption('ucrpd');await page.locator('#nav').getByRole('button',{name:'Adhérents et chiens'}).click();await page.getByText('Chiens : CHIEN INTERDIT',{exact:true}).waitFor();assert.equal(await search.inputValue(),'');assert.equal(await page.getByText('Élodie Test',{exact:true}).count(),0);assert.equal(await prep.count(),0);assert.equal(await workbench.count(),0);assert.equal(writes.length,0);assert.deepEqual(errors,[]);
+ await page.locator('#v839-appearance-open').click();await appearanceDialog.getByRole('radio',{name:/Compact/}).check();await appearanceDialog.getByRole('button',{name:'Fermer l’apparence'}).click();
+ assert.equal(await page.locator('body').getAttribute('data-v839-density'),'compact');assert.equal(await page.evaluate(()=>localStorage.getItem('interface-density-v839')),'compact');
+ await page.locator('#space').selectOption('ucrpd');await page.waitForFunction(()=>document.body.dataset.structure==='ucrpd');assert.equal(await page.locator('body').getAttribute('data-v839-density'),'compact');assert.equal(await page.locator('body').evaluate(b=>getComputedStyle(b).getPropertyValue('--brand-action').trim()),'#244d79');await page.locator('#nav').getByRole('button',{name:'Adhérents et chiens'}).click();await page.getByText('Chiens : CHIEN INTERDIT',{exact:true}).waitFor();assert.equal(await search.inputValue(),'');assert.equal(await page.getByText('Élodie Test',{exact:true}).count(),0);assert.equal(await prep.count(),0);assert.equal(await workbench.count(),0);assert.equal(writes.length,0);assert.deepEqual(errors,[]);
  assert.ok(queries.some(x=>x.table==='dogs'&&x.client?.includes(a)&&x.client?.includes(b)&&!x.client?.includes(c)));assert.ok(queries.some(x=>x.table==='sessions'&&x.space==='eq.'+sid));
- console.log('PASS : accueil personnalisé, préférences, thème sombre, choix des rubriques, retour au dossier exact, recherche et préparation, structures distinctes, aucun changement de donnée, mobile et ordinateur.');
+ // TCEC has its own orange palette, distinct from BDSP copper and UCRPD blue.
+ await page.locator('#space').selectOption('tcec');await page.waitForFunction(()=>document.body.dataset.structure==='tcec');
+ assert.equal(await page.locator('body').evaluate(b=>getComputedStyle(b).getPropertyValue('--brand-start').trim()),'#ff8500');
+ assert.equal(await page.locator('body').evaluate(b=>getComputedStyle(b).getPropertyValue('--brand-action').trim()),'#a94c00');
+ assert.equal(await page.locator('header').evaluate(h=>getComputedStyle(h).color),'rgb(35, 23, 14)');
+ assert.ok((await page.locator('header').evaluate(h=>getComputedStyle(h).backgroundImage)).includes('rgb(255, 133, 0)'));
+ await page.locator('#theme').click();assert.equal(await page.locator('body').getAttribute('data-theme'),'dark');
+ assert.equal(await page.locator('body').evaluate(b=>getComputedStyle(b).getPropertyValue('--accent').trim()),'#ffab50');
+ assert.equal(await page.locator('header').evaluate(h=>getComputedStyle(h).color),'rgb(255, 255, 255)');
+ await page.locator('#theme').click();assert.equal(await page.locator('body').getAttribute('data-theme'),'light');
+ assert.equal(await page.locator('body').getAttribute('data-v839-density'),'compact');assert.equal(writes.length,0);assert.deepEqual(errors,[]);
+ // Persisted on the device across a full reload, independent of the selected structure.
+ await page.reload();await page.waitForFunction(()=>document.body.dataset.v839Density==='compact');
+ assert.equal(await page.locator('body').getAttribute('data-v839-density'),'compact');
+ console.log('PASS : apparence personnalisée, accueil personnalisé, préférences, thème sombre, choix des rubriques, retour au dossier exact, recherche et préparation, structures distinctes, aucun changement de donnée, mobile et ordinateur.');
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}})().catch(e=>{console.error(e);process.exitCode=1;});
