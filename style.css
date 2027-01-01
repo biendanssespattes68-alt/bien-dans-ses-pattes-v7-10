@@ -527,3 +527,22 @@ body[data-v839-density=terrain] #mobile-nav button{min-height:62px;font-size:12p
  body[data-v839-density=terrain].mobile-menu-open #mobile-actions:not([hidden]){bottom:calc(82px + env(safe-area-inset-bottom))}
 }
 @media(prefers-reduced-motion:reduce){#nav button[data-module]{transition:none}}
+
+
+/* V8.40 — consistency checks, visually distinct from edits and payments. */
+#content .v840-audit{margin-top:18px;border-left:4px solid var(--accent)}
+.v840-audit h3{margin:0 0 8px}
+.v840-audit p{line-height:1.45;overflow-wrap:anywhere}
+.v840-status:empty{display:none}
+.v840-summary{font-size:.88rem;color:var(--deep);margin:10px 0}
+.v840-warning,.v840-ok{display:block;padding:10px 12px;border-radius:10px;overflow-wrap:anywhere}
+.v840-warning{background:#fff1d2;color:#694307;border:1px solid #d5a042}
+.v840-ok{background:#e2f1e7;color:#23513a;border:1px solid #87b69a}
+body[data-theme=dark] .v840-warning{background:#3d3320;color:#ffdf9a;border-color:#bc8a40}
+body[data-theme=dark] .v840-ok{background:#203c30;color:#bce9c9;border-color:#599577}
+.v840-group{border:1px solid var(--soft);border-radius:12px;padding:12px;margin:12px 0;min-width:0}
+.v840-group summary{font-weight:700;color:var(--deep);cursor:pointer;padding:4px 0}
+.v840-issue{border-top:1px solid var(--soft);padding:10px 0;min-width:0}
+.v840-issue p{margin:4px 0;font-size:.88rem}
+#content .v840-issue button{margin:3px 0 0;min-height:44px}
+@media(max-width:700px){.v840-group{padding:9px}#content .v840-issue button{width:100%;text-align:left;white-space:normal}}
