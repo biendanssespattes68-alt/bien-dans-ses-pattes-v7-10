@@ -11,7 +11,7 @@ const participants=[{id:party,space_id:sid,client_id:b,session_id:se,dog_id:null
 const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'};const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://localhost'),target=path.join(root,u.pathname==='/'?'index.html':u.pathname.slice(1));if(!target.startsWith(root+path.sep)||!fs.existsSync(target)||!fs.statSync(target).isFile()){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Type':mime[path.extname(target)]||'application/octet-stream'});res.end(fs.readFileSync(target));});
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;let browser;try{
  browser=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,headless:true,args:['--no-sandbox']});
- const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[],writes=[],queries=[];let failAudit=false;page.on('pageerror',e=>errors.push(e.message));await page.emulateMedia({reducedMotion:'reduce'});
+ const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[],writes=[],queries=[];let failAudit=false,failSms=false;page.on('pageerror',e=>errors.push(e.message));await page.emulateMedia({reducedMotion:'reduce'});
  await page.route('**/*',async route=>{
   const u=new URL(route.request().url());if(u.origin===origin)return route.continue();const table=u.pathname.split('/').pop(),q=u.searchParams,method=route.request().method();let value;
   if(u.pathname==='/auth/v1/token')value={access_token:'fictitious',refresh_token:'fictitious',expires_in:3600,user:{id:owner}};
@@ -25,7 +25,11 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
    value=({clients,dogs,sessions,session_participants:participants})[table];
    if(q.get('id')?.startsWith('eq.'))value=value.filter(x=>x.id===q.get('id').slice(3));
   }else if(table==='training_records'&&failAudit&&q.get('select')?.includes('gpx_dog_path'))return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({message:'simulation indisponible'}),headers:{'access-control-allow-origin':'*'}});
-  else if(['packages','payments','services','certifications','stage_participants_v829','stage_documents_v829','documents','notifications','media_files','gift_vouchers','training_records','training_feedback','attendance_reviews_v810','afc_memberships_v814'].includes(table))value=[];
+  else if(table==='notifications'&&q.get('channel')==='eq.sms'){
+   if(method!=='GET')writes.push(table);queries.push({table,space:q.get('space_id'),channel:q.get('channel'),select:q.get('select')});
+   if(failSms)return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({message:'simulation indisponible'}),headers:{'access-control-allow-origin':'*'}});
+   value=[{id:id(61),space_id:sid,channel:'sms',client_id:a,notification_type:'new_year_greetings_2027',scheduled_at:new Date(Date.now()-120000).toISOString(),status:'sent',sent_at:new Date(Date.now()-60000).toISOString(),attempts:1},{id:id(62),space_id:sid,channel:'sms',client_id:b,notification_type:'appointment_reminder',scheduled_at:next,status:'pending',sent_at:null,attempts:0},{id:id(63),space_id:oid,channel:'sms',client_id:c,notification_type:'INTERDIT SMS',scheduled_at:next,status:'pending',attempts:0}];
+  }else if(['communication_groups','packages','payments','services','certifications','stage_participants_v829','stage_documents_v829','documents','notifications','media_files','gift_vouchers','training_records','training_feedback','attendance_reviews_v810','afc_memberships_v814'].includes(table))value=[];
   else if(u.pathname.includes('/rpc/'))value=[];
   else return route.fulfill({status:200,contentType:u.pathname.endsWith('.css')?'text/css':'application/javascript',body:''});
   return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(value),headers:{'access-control-allow-origin':'*'}});
@@ -129,6 +133,24 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
  await page.locator('#theme').click();assert.equal(await page.locator('body').getAttribute('data-theme'),'light');
  assert.equal(await page.locator('body').getAttribute('data-v839-density'),'compact');assert.equal(writes.length,0);assert.deepEqual(errors,[]);
  // Persisted on the device across a full reload, independent of the selected structure.
+ await page.locator('#space').selectOption('bdsp');await page.waitForFunction(()=>document.body.dataset.structure==='bdsp');
+ // Journal SMS : lecture réelle du contrat REST simulé, aucun renvoi et pas de fuite interstructure.
+ await page.locator('#nav').getByRole('button',{name:'Communication',exact:true}).click();
+ const sms=page.locator('.v841-sms');
+ await sms.getByRole('button',{name:'Consulter le journal'}).click();await sms.locator('.v841-row').getByText('Vœux 2027',{exact:true}).waitFor();
+ assert.equal(await sms.getByText('INTERDIT SMS',{exact:false}).count(),0);assert.equal(await sms.getByText('AUTRE STRUCTURE',{exact:false}).count(),0);
+ assert.equal(await sms.locator('.v841-row').count(),2);assert.equal(await sms.getByText('Élodie Test',{exact:true}).count(),1);
+ await sms.getByLabel('Type de SMS').selectOption('new_year_greetings_2027');assert.equal(await sms.locator('.v841-row').count(),1);
+ await sms.getByLabel('Statut').selectOption('failed');await sms.getByText('Aucun SMS pour ces filtres.',{exact:true}).waitFor();
+ await sms.getByLabel('Statut').selectOption('all');await sms.getByLabel('Type de SMS').selectOption('all');assert.equal(await sms.locator('.v841-row').count(),2);
+ await sms.getByLabel('Date programmée').selectOption('90');assert.equal(await sms.locator('.v841-row').count(),0);await sms.getByRole('button',{name:'Actualiser le journal'}).click();await sms.locator('.v841-row').getByText('Vœux 2027',{exact:true}).waitFor();
+ failSms=true;await sms.getByRole('button',{name:'Actualiser le journal'}).click();await sms.getByText(/Journal indisponible ou incomplet/).waitFor();assert.equal(await sms.locator('.v841-row').count(),0);
+ failSms=false;await sms.getByRole('button',{name:'Actualiser le journal'}).click();await sms.locator('.v841-row').getByText('Vœux 2027',{exact:true}).waitFor();
+ assert.ok(queries.some(q=>q.table==='notifications'&&q.space==='eq.'+sid&&q.channel==='eq.sms'&&!q.select.includes('message')));
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+ await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+ await page.setViewportSize({width:1280,height:850});assert.equal(writes.length,0);
+ await page.locator('#space').selectOption('ucrpd');await page.waitForFunction(()=>document.body.dataset.structure==='ucrpd');assert.equal(await sms.count(),0);assert.deepEqual(errors,[]);
  await page.reload();await page.waitForFunction(()=>document.body.dataset.v839Density==='compact');
  assert.equal(await page.locator('body').getAttribute('data-v839-density'),'compact');
  console.log('PASS : apparence personnalisée, accueil personnalisé, préférences, thème sombre, choix des rubriques, retour au dossier exact, recherche et préparation, structures distinctes, aucun changement de donnée, mobile et ordinateur.');
