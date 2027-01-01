@@ -33,7 +33,7 @@ const xml=(a,b)=>'<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg><t
    if(m==='POST'){const d=req.postDataJSON();assert.equal(d.participant_id,participant);writes.push(d);database.records.push(d);if(lostNext){lostNext=false;return fulfill({message:'Réponse perdue (test)'},503);}return fulfill([d]);}
    return fulfill(database.records.filter(x=>(!q.has('gpx_dog_path')||q.get('gpx_dog_path')==='eq.'+x.gpx_dog_path)&&(!q.has('id')||q.get('id')==='eq.'+x.id)&&(!q.has('participant_id')||q.get('participant_id')==='eq.'+x.participant_id||q.get('participant_id').startsWith('in.(')&&q.get('participant_id').slice(4,-1).split(',').includes(x.participant_id))));
   }
-  if(p.includes('/storage/v1/object/')){const key=p.replace('/authenticated/','/');if(m==='POST'){database.objects.set(key,req.postDataBuffer());return fulfill({Key:key});}const b=database.objects.get(key);return r.fulfill({status:b?200:404,body:b||''});}
+  if(p.includes('/storage/v1/object/')){const key=p.replace('/authenticated/','/');if(m==='POST'){database.objects.set(key,req.postDataBuffer());return fulfill({Key:key});}const b=database.objects.get(key);return b?r.fulfill({status:200,body:b}):fulfill({statusCode:'404',code:'NoSuchKey',message:'Object not found'},400);}
   if(p.endsWith('/get_dashboard_stats'))return fulfill({active_clients:1,active_dogs:1});
   if(p.startsWith('/rest/v1/rpc/'))return fulfill([]);
   if(p.startsWith('/rest/v1/')&&m==='GET')return fulfill([]);
@@ -51,7 +51,17 @@ const xml=(a,b)=>'<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg><t
  assert.equal(await page.locator('input[type=password]').count(),0);
  await page.reload();await page.locator('#mobile-nav').getByRole('button',{name:'Menu'}).waitFor();
  const pc=await browser.newContext({viewport:{width:1280,height:800}});await pc.route('**/*',route);const desktop=await pc.newPage();await desktop.goto(origin);await desktop.locator('input[type=email]').fill('fiction@example.invalid');await desktop.locator('input[type=password]').fill('fiction');await desktop.getByRole('button',{name:'Se connecter'}).click();await desktop.locator('#nav').getByRole('button',{name:'Suivi pédagogique',exact:true}).click();await desktop.locator('#content .card strong').filter({hasText:/Élodie Fictive · Luna/}).first().waitFor();
- // PC drop into the archive workflow; resubmission must not create another record.
+ // Simulate the real Storage API's 400/NoSuchKey after a record has already been saved.
+ const missingKey=[...database.objects.keys()].find(k=>k.endsWith('/runner.gpx'));
+ assert.ok(missingKey);const originalRunner=database.objects.get(missingKey);const originalRecord=JSON.stringify(database.records[0]);
+ database.objects.delete(missingKey);
+ await desktop.getByRole('button',{name:'Modifier la piste',exact:true}).click();
+ await desktop.getByText(/Traceur : original absent du stockage/).waitFor();
+ await desktop.getByText('Binôme : GPX chargé.',{exact:true}).waitFor();
+ assert.equal(await desktop.locator('canvas').isVisible(),true);assert.equal(database.objects.size,1);assert.equal(writes.length,1);
+ await desktop.getByRole('button',{name:'Réessayer les GPX enregistrés'}).click();await desktop.getByText(/Traceur : original absent du stockage/).waitFor();
+ assert.equal(database.objects.size,1);assert.equal(writes.length,1);await desktop.getByRole('button',{name:'Annuler',exact:true}).click();
+ // Re-importing the original pair must restore the missing object, not create another record.
  await desktop.locator('#nav').getByRole('button',{name:/Réception GPX/}).click();
  await desktop.locator('.v824-drop').waitFor();
  const drop=await desktop.evaluateHandle(rows=>{const d=new DataTransfer();for(const [name,body] of rows)d.items.add(new File([body],name,{type:'application/gpx+xml'}));return d;},[['_lodie_et_Luna_30_12_2026_11_00_runner.gpx',xml('10:00:00','10:02:00')],['_lodie_et_Luna_30_12_2026_11_03_dog.gpx',xml('10:03:00','10:05:00')]]);
@@ -61,7 +71,7 @@ const xml=(a,b)=>'<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg><t
  await desktop.getByText('2 fichier(s) sauvegardé(s) en attente',{exact:true}).waitFor();
  desktop.once('dialog',d=>d.accept());await desktop.getByRole('button',{name:'Analyser et affecter les paires reconnues'}).click();
  await desktop.getByText('Aucun fichier en attente dans cette structure.',{exact:true}).waitFor();
- assert.equal(database.records.length,1);assert.equal(database.objects.size,2);
+ assert.equal(database.records.length,1);assert.equal(database.objects.size,2);assert.equal(writes.length,1);assert.equal(JSON.stringify(database.records[0]),originalRecord);assert.deepEqual(database.objects.get(missingKey),originalRunner);
  // A manual import must use the date carried by the GPX, not today's date.
  await desktop.getByRole('button',{name:'Créer une nouvelle fiche pédagogique'}).click();
  await desktop.getByRole('heading',{name:'Nouvelle piste'}).waitFor();
@@ -86,6 +96,6 @@ const xml=(a,b)=>'<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg><t
  // Re-importing the exact same pair links the same record; no duplicate is created.
  await guided();await desktop.getByRole('button',{name:'Enregistrer la piste',exact:true}).click();await desktop.waitForFunction(()=>document.querySelector('.notice').textContent.includes('Piste enregistrée.'));assert.equal(database.records.length,2);assert.equal(writes.length,2);assert.equal(database.inbox.length,1);
  await page.locator('#mobile-nav').getByRole('button',{name:'Menu'}).click();await page.locator('#mobile-actions').getByRole('button',{name:'Déconnexion'}).click();await page.locator('input[type=password]').waitFor();assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('bdsp:v821:session:'))),false);
- assert.equal(writes.length,2);assert.deepEqual(failures,[]);await pc.close();await context.close();console.log('PASS : mobile share, persisted session, auto assignment, desktop pedagogical history, guided GPX, lost response recovery, repeated import, logout.');
+ assert.equal(writes.length,2);assert.deepEqual(failures,[]);await pc.close();await context.close();console.log('PASS : mobile share, persisted session, auto assignment, desktop pedagogical history, guided GPX, missing archive restoration, partial map, lost response recovery, repeated import, logout.');
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});
