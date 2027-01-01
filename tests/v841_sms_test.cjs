@@ -1,0 +1,24 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
+const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0'),sid=id(1),other=id(2),client=id(3),foreign=id(4),now=Date.parse('2027-01-01T04:30:00Z');
+const old='2026-12-31T23:59:00Z',future='2027-01-02T09:00:00Z',sent='2027-01-01T00:01:00Z';
+const make=(n,over={})=>({id:id(n),space_id:sid,channel:'sms',client_id:client,notification_type:'new_year_greetings_2027',scheduled_at:old,status:'pending',attempts:0,sent_at:null,...over});
+const rows=[make(10,{status:'sent',sent_at:sent,attempts:1}),make(11,{scheduled_at:future}),make(12),make(13,{status:'processing'}),make(14,{status:'failed',attempts:2}),make(15,{status:'cancelled'}),make(16,{status:'sent'}),make(17,{status:'pending',sent_at:sent}),make(18,{space_id:other}),make(19,{channel:'email'}),make(20,{client_id:foreign,notification_type:'appointment_reminder'}),make(21,{scheduled_at:'2025-01-01T00:00:00Z',status:'failed'}),make(22,{notification_type:'unknown',attempts:-1})];
+const s={id:sid,slug:'bdsp',role:'admin'},people=[{id:client,space_id:sid,firstname:'Élève',lastname:'Fictif'},{id:foreign,space_id:other,firstname:'CONFIDENTIEL'}];
+const calls=[];let active=true,fail=false;
+const c=vm.createContext({s,rows,people,now,v743ValidId:x=>typeof x==='string'&&/^[\da-f-]{36}$/.test(x),v743Id:x=>x,v81CanManage:x=>x.role==='admin',v87CanUse:x=>x.slug==='bdsp',api:async(q,m)=>{calls.push({q,m});if(fail)throw Error('offline');return q.startsWith('notifications?')?rows:people;}});
+for(const p of ['audit-v840.js','sms-monitor-v841.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',p),'utf8'),c);
+const run=x=>vm.runInContext(x,c);
+const result=run('v841Snapshot(s,rows,people,now)');
+assert.equal(result.items.length,11);assert.deepEqual(JSON.parse(JSON.stringify(result.counts)),{sent:1,pending:1,late:2,processing:1,failed:2,cancelled:1,check:3});assert.ok(result.items.some(x=>x.label==='Vœux 2027'));assert.ok(!JSON.stringify(result).includes('CONFIDENTIEL'));assert.equal(run('v841Type("__proto__")'),'  proto  ');assert.equal(run('v841Cutoff("all",now)'),null);assert.throws(()=>run('v841Cutoff("invalid",now)'));
+(async()=>{
+ c.live=()=>active;
+ const loaded=await run('v841Load(s,"30",live,now)');assert.equal(loaded.items.length,10);
+ assert.ok(calls.every(({q,m})=>m==='GET'&&q.includes('space_id=eq.'+sid)));
+ assert.ok(calls[0].q.includes('channel=eq.sms')&&calls[0].q.includes('scheduled_at=gte.')&&!calls[0].q.includes('error_message')&&!calls[0].q.includes(',message'));
+ assert.ok(!JSON.stringify(loaded).includes('CONFIDENTIEL'));
+ const before=calls.length;await assert.rejects(run('v841Load({...s,role:"client"},"30",live,now)'));await assert.rejects(run('v841Load({...s,slug:"tcec"},"30",live,now)'));assert.equal(calls.length,before);
+ active=false;await assert.rejects(run('v841Load(s,"30",live,now)'));assert.equal(calls.length,before);
+ active=true;fail=true;await assert.rejects(run('v841Load(s,"30",live,now)'));
+ console.log('PASS : statuts et horodatages prudents, filtre période, types, isolation, autorisation, lecture seule et erreur.');
+})().catch(err=>{console.error(err);process.exitCode=1;});
