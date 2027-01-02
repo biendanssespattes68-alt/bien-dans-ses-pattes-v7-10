@@ -1,0 +1,91 @@
+'use strict';
+// BDSP internal assessment grids v1 (2027), separate from AMI. Never auto-certify.
+const v849Criteria={
+ traceur:[
+ ['Comprend et reformule l’objectif'],['Identifie et manipule prudemment l’article',true],['Pose le parcours prévu et consigne les écarts'],['Respecte les paramètres définis'],['Reste neutre et ne divulgue pas la réponse',true],['Gère l’arrivée et la récompense selon consigne'],['Communique les imprévus et prévoit un plan B'],['Respecte les risques, autorisations et bien-être',true],['Décrit les faits au débriefing'],['Distingue faits, hypothèses et conclusions']],
+ instructeur:[
+ ['C1 – Objectif pertinent, conditions et préparation'],['C1 – Anticipe risques et plan B',true],['C2 – Trajet adapté au binôme'],['C2 – Article et consignes au traceur maîtrisés',true],['C3 – Décrit les faits comportementaux'],['C3 – Distingue faits, hypothèses et décision'],['C3 – Repère inconfort et fatigue préoccupante',true],['C4 – Briefing clair et respectueux'],['C4 – Gestion de la longe sans contrainte inutile'],['C4 – Débriefing utile et individualisé'],['C5 – Rotations et groupe organisés'],['C5 – Sécurité collective, distances, interactions',true],['C6 – Grille factuelle, y compris non-réussites'],['C6 – Objectif de progression argumenté'],['C6 – Évaluation à l’aveugle correctement décrite'],['C7 – Déontologie et limites du rôle',true],['C7 – Confidentialité et traçabilité'],['C8 – Arrêt et gestion de l’incident',true],['C8 – Compte rendu et suite proportionnée']]
+};
+const v849Levels=[['NO','Non observé'],['NA','Non acquis'],['EC','En cours'],['A','Acquis']];
+const v849Decisions=[['consolidation','À consolider'],['non_validated','Non validé'],['validated','Validé (interne BDSP)']];
+const v849CandidateFields='id,space_id,course,candidate_name,started_on,created_at';
+const v849AssessmentFields='id,space_id,candidate_id,course,observed_on,theory,ratings,evidence,next_steps,sessions_completed,minimum_complete,decision,created_at';
+const v849CanUse=s=>v815CanUse(s);
+const v849CourseLabel=c=>c==='traceur'?'Traceur':'Instructeur';
+const v849ValidDate=t=>typeof t==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(t)&&Number.isFinite(Date.parse(t))&&new Date(t+'T00:00:00Z').toISOString().slice(0,10)===t;
+function v849Today(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
+function v849MinDate(t){if(!v849ValidDate(t))return '';const [y,m,d]=t.split('-').map(Number),end=new Date(Date.UTC(y,m+2,0)).getUTCDate(); // target month is m+1 (0-based)
+ return new Date(Date.UTC(y,m+1,Math.min(d,end))).toISOString().slice(0,10);}
+function v849Stats(course,ratings){const defs=v849Criteria[course];if(!defs||!Array.isArray(ratings)||ratings.length!==defs.length||ratings.some(r=>!v849Levels.some(x=>x[0]===r)))throw Error('Grille incohérente.');return {total:defs.length,acquired:ratings.filter(x=>x==='A').length,critical:defs.filter((d,i)=>d[1]&&ratings[i]!=='A').length};}
+function v849CandidateOk(r,s){return r&&r.space_id===s.id&&v743ValidId(r.id)&&Object.hasOwn(v849Criteria,r.course)&&typeof r.candidate_name==='string'&&r.candidate_name.trim().length>0&&r.candidate_name.length<=120&&v849ValidDate(r.started_on)&&Number.isFinite(Date.parse(r.created_at));}
+function v849Check(candidate,data){
+ const stats=v849Stats(candidate.course,data.ratings);
+ if(!v849ValidDate(data.observed_on)||data.observed_on<candidate.started_on||data.observed_on>v849Today())throw Error('Date d’observation hors parcours.');
+ if(!v849Levels.some(x=>x[0]===data.theory)||!v849Decisions.some(x=>x[0]===data.decision))throw Error('Évaluation incohérente.');
+ if(typeof data.evidence!=='string'||!data.evidence.trim()||data.evidence.length>3000||typeof data.next_steps!=='string'||data.next_steps.length>2000)throw Error('Indique les faits observés (3 000 caractères maximum).');
+ if(candidate.course==='traceur'){
+  if(!Number.isInteger(data.sessions_completed)||data.sessions_completed<0||data.sessions_completed>10||data.minimum_complete!==(data.sessions_completed===10))throw Error('Indique le nombre de séances réalisées (0 à 10).');
+ }else if(data.sessions_completed!==null||typeof data.minimum_complete!=='boolean'||(data.minimum_complete&&data.observed_on<v849MinDate(candidate.started_on)))throw Error('Le parcours instructeur dure au moins deux mois.');
+ if(data.decision==='validated'&&(stats.acquired!==stats.total||data.theory!=='A'||!data.minimum_complete))throw Error('Validation interne impossible : parcours, théorie et tous les critères doivent être acquis.');
+ return stats;
+}
+function v849AssessmentOk(r,s,c){try{return r&&r.space_id===s.id&&r.candidate_id===c.id&&r.course===c.course&&v743ValidId(r.id)&&Number.isFinite(Date.parse(r.created_at))&&!!v849Check(c,r);}catch{return false;}}
+function v849Select(parent,label,items){const control=select(parent,label,items);control.setAttribute('aria-label',label);return control;}
+function v849Mount(parent,s,live){
+ if(!v849CanUse(s))return;const panel=el('details',null,parent);panel.className='card v849-panel';el('summary','Évaluations et suivi des compétences BDSP',panel);
+ const body=el('div',null,panel);el('p','Suivi interne des formations traceur et instructeur. Aucun examen AMI ni forfait modifié. Les observations sont privées et restent historisées.',body);
+ const status=el('p','',body);status.setAttribute('role','status');
+ const form=el('div',null,body),list=el('div',null,body),editor=el('div',null,body);
+ const guard=()=>live()&&panel.isConnected&&panel.open&&v849CanUse(s);
+ let candidates=[],selection='',serial=0;
+ function safe(){if(!guard())throw Error('Contexte non autorisé.');}
+ const scope='space_id=eq.'+v743Id(s.id),course=v849Select(form,'Parcours',[['traceur','Traceur'],['instructeur','Instructeur']]),name=field(form,'Nom du candidat'),start=field(form,'Début du parcours',v849Today(),'date');name.maxLength=120;start.max=v849Today();
+ let candidateDraft=crypto.randomUUID();
+ button(form,'Créer le dossier de formation',async()=>{
+  safe();const data={id:candidateDraft,space_id:s.id,course:course.value,candidate_name:name.value.trim(),started_on:start.value};
+  if(!Object.hasOwn(v849Criteria,data.course)||!data.candidate_name||data.candidate_name.length>120||/[\x00-\x1f\x7f]/.test(data.candidate_name)||!v849ValidDate(data.started_on)||data.started_on>v849Today())throw Error('Vérifie nom, parcours et date.');
+  const rows=await api('training_candidates_v849?select='+v849CandidateFields,'POST',data);
+  if(!guard())return;if(!Array.isArray(rows)||rows.length!==1||!v849CandidateOk(rows[0],s)||rows[0].id!==data.id)throw Error('Création non confirmée. Actualise avant de réessayer.');
+  name.value='';candidateDraft=crypto.randomUUID();selection=rows[0].id;await reload();status.textContent='Dossier créé.';
+ });
+ const choose=v849Select(list,'Dossier de formation',[['','Choisir un candidat']]);
+ button(list,'Actualiser les dossiers',reload);
+ choose.onchange=()=>{selection=choose.value;void open().catch(e=>{if(guard())status.textContent=e.message;});};
+ async function reload(){safe();const n=++serial;editor.replaceChildren();status.textContent='Chargement des dossiers…';
+  const rows=await v743Paged('training_candidates_v849',scope+'&select='+v849CandidateFields,'candidate_name.asc,id.asc');
+  if(!guard()||serial!==n)return;if(!Array.isArray(rows)||rows.some(r=>!v849CandidateOk(r,s)))throw Error('Dossiers incohérents.');
+  candidates=rows;if(rows.some(r=>r.id===candidateDraft)){candidateDraft=crypto.randomUUID();name.value="";}choose.replaceChildren();for(const [v,t] of [['','Choisir un candidat'],...rows.map(r=>[r.id,r.candidate_name+' · '+v849CourseLabel(r.course)+' · '+r.started_on])]){const o=el('option',t,choose);o.value=v;}
+  choose.value=rows.some(r=>r.id===selection)?selection:'';selection=choose.value;status.textContent=rows.length+' dossier(s) de formation.';
+  await open();
+ }
+ async function open(){safe();const n=++serial,c=candidates.find(r=>r.id===selection);editor.replaceChildren();if(!c)return;
+  const rows=await v743Paged('training_assessments_v849',scope+'&candidate_id=eq.'+v743Id(c.id)+'&select='+v849AssessmentFields,'observed_on.desc,created_at.desc,id.desc');
+  if(!guard()||n!==serial)return;if(!Array.isArray(rows)||rows.some(r=>!v849AssessmentOk(r,s,c)))throw Error('Historique incohérent.');
+  el('h3',c.candidate_name+' · '+v849CourseLabel(c.course),editor);
+  const recent=rows[0];if(recent){const stats=v849Stats(c.course,recent.ratings);el('p','Dernière observation : '+recent.observed_on+' · '+stats.acquired+'/'+stats.total+' acquis · '+stats.critical+' critère(s) critique(s) à revoir · '+v849Decisions.find(x=>x[0]===recent.decision)[1],editor);}
+  else el('p','Aucune évaluation enregistrée.',editor);
+  const draft=el('details',null,editor);el('summary','Nouvelle observation',draft);const date=field(draft,'Date d’observation',v849Today(),'date');date.min=c.started_on;date.max=v849Today();
+  const theory=v849Select(draft,'Théorie',v849Levels);
+  let count,minimum;if(c.course==='traceur'){count=field(draft,'Séances réalisées (0 à 10)','0','number');count.min=0;count.max=10;count.step=1;}else{minimum=field(draft,'Parcours d’au moins deux mois terminé','','checkbox');}
+  const grid=el('div',null,draft);grid.dataset.v849Grid='';
+  const ratings=v849Criteria[c.course].map(([label,critical],i)=>v849Select(grid,(i+1)+'. '+label+(critical?' · Critique':''),v849Levels));
+  const evidence=el('textarea',null,el('label','Faits observés / preuves',draft));evidence.maxLength=3000;
+  const next=el('textarea',null,el('label','Remédiation et prochaine situation',draft));next.maxLength=2000;
+  const decision=v849Select(draft,'Décision interne',v849Decisions);const summary=el('p','',draft);summary.setAttribute('role','status');
+  const make=()=>{const completed=c.course==='traceur'?(count.value===''?NaN:Number(count.value)):null;return {observed_on:date.value,theory:theory.value,ratings:ratings.map(r=>r.value),evidence:evidence.value.trim(),next_steps:next.value.trim(),sessions_completed:completed,minimum_complete:c.course==='traceur'?completed===10:minimum.checked,decision:decision.value};};
+  const paint=()=>{const d=make(),stats=v849Stats(c.course,d.ratings);const valid=stats.acquired===stats.total&&d.theory==='A'&&d.minimum_complete&&(c.course==='traceur'||d.observed_on>=v849MinDate(c.started_on));decision.options[2].disabled=!valid;if(!valid&&decision.value==='validated')decision.value='consolidation';summary.textContent=stats.acquired+'/'+stats.total+' acquis · '+stats.critical+' critique(s) à revoir. '+(valid?'Validation interne possible, décision du responsable.':'Validation interne non disponible.');};draft.addEventListener('change',paint);paint();
+  const id=crypto.randomUUID();
+  button(draft,'Enregistrer l’observation',async()=>{safe();if(n!==serial)throw Error('Dossier modifié.');const data=make();v849Check(c,data);if(!confirm('Enregistrer cette observation dans l’historique ? Une correction sera une nouvelle observation.'))return;
+   const posted=await api('training_assessments_v849?select='+v849AssessmentFields,'POST',{id,space_id:s.id,candidate_id:c.id,course:c.course,...data});
+   if(!guard()||n!==serial)return;if(!Array.isArray(posted)||posted.length!==1||posted[0].id!==id||!v849AssessmentOk(posted[0],s,c))throw Error('Enregistrement non confirmé. Actualise avant de réessayer.');await open();status.textContent='Observation enregistrée.';
+  });
+  const history=el('div',null,editor);el('h4','Historique des observations',history);
+  for(const r of rows){const d=el('details',null,history),stats=v849Stats(c.course,r.ratings);el('summary',r.observed_on+' · '+stats.acquired+'/'+stats.total+' acquis · '+v849Decisions.find(x=>x[0]===r.decision)[1],d);
+   el('p','Enregistré le '+new Date(r.created_at).toLocaleString('fr-FR',{timeZone:'Europe/Paris'})+' · Théorie : '+v849Levels.find(x=>x[0]===r.theory)[1],d);
+   el('p',c.course==='traceur'?'Séances : '+r.sessions_completed+'/10':'Parcours minimum : '+(r.minimum_complete?'terminé':'à compléter'),d);
+   v849Criteria[c.course].forEach(([label,critical],i)=>el('p',label+(critical?' (critique)':'')+' : '+v849Levels.find(x=>x[0]===r.ratings[i])[1],d));
+   el('p','Faits : '+r.evidence,d);if(r.next_steps)el('p','Suite : '+r.next_steps,d);
+  }
+ }
+ panel.addEventListener('toggle',()=>{if(panel.open&&guard())void reload().catch(e=>{if(guard())status.textContent='Suivi indisponible : '+e.message;});else{serial++;candidates=[];choose.replaceChildren();editor.replaceChildren();name.value='';selection='';status.textContent='';}});
+}

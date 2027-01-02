@@ -1,0 +1,12 @@
+.v849-panel { min-width:0; margin:1rem 0; }
+.v849-panel > summary { cursor:pointer; font-weight:700; padding:.45rem 0; }
+.v849-panel label { display:grid; gap:.3rem; margin:.6rem 0; min-width:0; line-height:1.35; }
+.v849-panel input:not([type=checkbox]), .v849-panel select, .v849-panel textarea { max-width:100%; min-width:0; width:100%; box-sizing:border-box; }
+.v849-panel textarea { min-height:6rem; resize:vertical; }
+.v849-panel details { padding:.85rem 0; border-top:1px solid currentColor; }
+.v849-panel summary { overflow-wrap:anywhere; }
+.v849-panel p { overflow-wrap:anywhere; }
+.v849-panel select,.v849-panel button { min-height:44px; }
+@media(min-width:850px) {
+ .v849-panel [data-v849-grid] { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 1.5rem; }
+}
