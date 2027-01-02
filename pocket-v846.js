@@ -4,9 +4,11 @@
 const v846MaxBytes=32*1024*1024,v846MaxFiles=20;
 let v846ScopeKey=null,v846Files=new Map(),v846Revision=0;
 const v846OpenUrls=new Set();
+let v848CoverWindow=null;
 function v846Key(s){return session?.user?.id&&v812CanUse(s)&&v743ValidId(s.id)&&$('space').value===s.slug?[session.user.id,s.id,v821Epoch].join('|'):null;}
 function v846Reset(){
  v846Revision++;v846Files.clear();v846ScopeKey=null;
+ if(v848CoverWindow&&!v848CoverWindow.closed)v848CoverWindow.close();v848CoverWindow=null;
  for(const url of v846OpenUrls)URL.revokeObjectURL(url);v846OpenUrls.clear();
 }
 function v846Scope(s){const k=v846Key(s);if(k!==v846ScopeKey){v846Reset();v846ScopeKey=k;}return k;}
@@ -64,6 +66,40 @@ async function v846DownloadZip(s,live){
  if(items.some(x=>v846Files.get(x.row.doc_key)!==x))throw Error('Pochette modifiée. Recommence le téléchargement.');
  const zip=v846Zip(entries);v846Check(s,live,rev);v832Download(zip,'Pochette-terrain-BDSP-'+new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Paris'})+'.zip');
 }
+// A separate branded print cover; never modify, replace or impersonate the source PDF.
+function v848CoverCourse(key){
+ const match=/^course_(instructeur|traceur|educateur)_[0-9a-f]{32}$/.exec(String(key||''));
+ return match?{instructeur:'Formation instructeur en mantrailing ludique',traceur:'Formation traceur en mantrailing',educateur:'Formation éducateur canin'}[match[1]]:null;
+}
+function v848Cover(s,title,row,live){
+ v846Check(s,live);
+ const course=v848CoverCourse(row?.doc_key);
+ if(!course||!v812ValidRow(row,s,row.doc_key)||typeof title!=='string'||!title.trim()||title.length>180)throw Error('Page de garde réservée aux supports de formation BDSP.');
+ // Embed the already loaded structure logo when possible, including on the terrain.
+ const logoUrl=new URL('bdsp.jpg',location.href).href,loaded=$('logo');
+ let logoSrc=logoUrl;
+ try{if(loaded?.src===logoUrl&&loaded.complete&&loaded.naturalWidth>0){
+  const canvas=document.createElement('canvas'),ratio=Math.min(1,800/Math.max(loaded.naturalWidth,loaded.naturalHeight));
+  canvas.width=Math.max(1,Math.round(loaded.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(loaded.naturalHeight*ratio));
+  canvas.getContext('2d').drawImage(loaded,0,0,canvas.width,canvas.height);logoSrc=canvas.toDataURL('image/jpeg',.92);
+ }}catch{/* If the logo cannot be embedded, the same-origin file is used. */}
+ const w=window.open('about:blank','_blank');if(!w)throw Error('Autorise les fenêtres contextuelles pour la page de garde.');
+ if(v848CoverWindow&&!v848CoverWindow.closed)v848CoverWindow.close();v848CoverWindow=w;w.opener=null;
+ const d=w.document;d.documentElement.lang='fr';d.title='Page de garde BDSP — '+title;
+ const make=(tag,value,parent)=>{const node=d.createElement(tag);if(value!=null)node.textContent=value;parent.appendChild(node);return node;};
+ const meta=make('meta',null,d.head);meta.name='viewport';meta.content='width=device-width, initial-scale=1';
+ make('style',`*{box-sizing:border-box}body{margin:0;background:#f1f3f1;color:#23372c;font:16px/1.5 system-ui,sans-serif}.controls{max-width:210mm;margin:12px auto;padding:12px 18px;background:#fff;border-radius:8px;display:flex;flex-wrap:wrap;align-items:center;gap:12px}.controls p{margin:0;flex:1;min-width:170px}.controls button{font:inherit;padding:12px 18px;border:0;border-radius:6px;color:white;background:#315d42;cursor:pointer}.controls button:disabled{opacity:.55}.sheet{background:white;max-width:210mm;min-height:265mm;margin:12px auto;padding:clamp(22px,6vw,23mm);display:flex;flex-direction:column;justify-content:space-between;gap:24px;border-top:8px solid #315d42;overflow-wrap:anywhere}.brand{border-bottom:1px solid #c8d3c8;padding-bottom:24px}.brand img{display:block;width:130px;height:130px;object-fit:contain;object-position:left center}.brand p{margin:8px 0 0;font-weight:600}.course{font-size:15px;letter-spacing:.03em;color:#315d42;font-weight:650}h1{font-size:clamp(26px,5vw,36px);line-height:1.2;margin:16px 0;font-weight:750}.details{border-top:1px solid #c8d3c8;padding-top:20px;font-size:14px}.details p{margin:7px 0}.note{font-size:12px;color:#535d56}@page{size:A4;margin:13mm}@media print{body{background:white}.controls{display:none!important}.sheet{width:100%;max-width:none;min-height:267mm;margin:0;padding:16mm 13mm;border-top:5px solid #315d42;break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}h1{font-size:30px}}`,d.head);
+ const controls=make('div',null,d.body);controls.className='controls';const status=make('p','Page de garde séparée, à placer avant le PDF original.',controls);status.setAttribute('role','status');
+ const print=make('button','Imprimer / enregistrer en PDF',controls);print.type='button';print.disabled=true;
+ const sheet=make('main',null,d.body);sheet.className='sheet';
+ const brand=make('header',null,sheet);brand.className='brand';const img=make('img',null,brand);img.alt='Logo Bien dans ses pattes';
+ make('p','Bien dans ses pattes · Centre de formation',brand);
+ const middle=make('section',null,sheet);make('p',course,middle).className='course';make('h1',title,middle);make('p','Support pédagogique',middle);
+ const details=make('footer',null,sheet);details.className='details';make('p','Document associé : '+row.file_name,details);make('p','Version du '+new Date(row.published_at).toLocaleDateString('fr-FR',{timeZone:'Europe/Paris'}),details);
+ make('p','Page de garde indépendante. Le PDF original reste inchangé.',details).className='note';
+ img.onload=()=>{print.disabled=false;};img.onerror=()=>{print.disabled=true;status.textContent='Logo indisponible : reconnecte-toi puis rouvre la page de garde.';};img.src=logoSrc;
+ print.onclick=()=>{if(v848CoverWindow!==w||!v846ScopeKey||v846ScopeKey!==v846Key(s)){status.textContent='Session terminée : rouvre la page depuis ton compte.';print.disabled=true;return;}w.focus();w.print();};
+}
 function v846Mount(parent,s,live,compact=false){
  if(!v846Scope(s))return {refresh:()=>{}};
  const box=el('details',null,parent);box.className='card v846-pocket';box.id='v846-pocket';box.open=!compact;
@@ -95,6 +131,7 @@ function v846Mount(parent,s,live,compact=false){
    const line=el('div',null,list);line.className='v846-support';line.dataset.search=item.title+' '+item.file.name;el('strong',item.title,line);el('p',item.file.name+' · '+v742Timestamp(item.row.published_at),line).className='v742-caption v846-file';
    const b=el('div',null,line);b.className='v812-actions';
    button(b,'Ouvrir hors connexion',()=>v846Open(s,item,live));
+   if(v848CoverCourse(item.row.doc_key))button(b,'Page de garde BDSP',()=>{v846Check(s,live);if(v846Files.get(item.row.doc_key)!==item)throw Error('Support retiré.');v848Cover(s,item.title,item.row,live);});
    button(b,'Télécharger ce PDF',()=>{v846Check(s,live);if(v846Files.get(item.row.doc_key)!==item)throw Error('Support retiré.');v812SaveFile(item.file);});
    button(b,'Retirer',()=>{v846Check(s,live);v846Files.delete(item.row.doc_key);v846Revision++;refresh();});
   }
