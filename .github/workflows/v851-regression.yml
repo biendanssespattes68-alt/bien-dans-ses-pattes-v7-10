@@ -1,0 +1,21 @@
+name: V8.51 regression
+on:
+  push:
+    branches: [v8-51-historique-binomes]
+permissions:
+  contents: read
+jobs:
+  progression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --check progression-v82.js
+      - run: node tests/v850_progression_test.cjs
+      - run: node tests/v851_progression_test.cjs
+      - run: npm install --no-save --ignore-scripts playwright@1.62.1
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: node tests/v849_browser_test.cjs
+      - run: node tests/v851_browser_test.cjs

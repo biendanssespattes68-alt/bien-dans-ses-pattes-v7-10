@@ -17,11 +17,58 @@ function v82ProgressStats(rows){
  return {tracks:rows.length,sessions:new Set(rows.map(x=>x.session_id).filter(Boolean)).size,distance:dist.length?dist.reduce((n,r)=>n+Number(r.distance_meters),0):null,distanceCount:dist.length,duration:duration.length?duration.reduce((n,r)=>n+Number(r.duration_seconds),0):null,durationCount:duration.length,last:sorted[0]||null,goal:sorted.find(r=>String(r.next_objectives||'').trim())||null,feedback:sorted.find(r=>String(r.instructor_feedback||'').trim())||null};
 }
 const v82Duration=n=>{if(n==null)return '—';const h=Math.floor(n/3600),m=Math.floor(n%3600/60),s=n%60;return [h?h+' h':null,m?m+' min':null,s||(!h&&!m)?s+' s':null].filter(Boolean).join(' ');};
+// V8.51: factual monthly activity, not a grade, a session debit or an estimate.
+function v851Month(date){
+ if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date))return null;
+ const n=Date.parse(date+'T00:00:00Z');if(!Number.isFinite(n)||new Date(n).toISOString().slice(0,10)!==date)return null;
+ return date.slice(0,7);
+}
+function v851Monthly(rows){
+ const groups=new Map();let undated=0;
+ for(const row of rows){const month=v851Month(row.training_date);if(!month){undated++;continue;}if(!groups.has(month))groups.set(month,[]);groups.get(month).push(row);}
+ return {months:[...groups.entries()].sort((a,b)=>b[0].localeCompare(a[0])).map(([month,records])=>({month,...v82ProgressStats(records)})),undated};
+}
+function v851Timeline(rows){
+ return rows.filter(r=>v851Month(r.training_date)&&(String(r.instructor_feedback||'').trim()||String(r.next_objectives||'').trim())).sort((a,b)=>b.training_date.localeCompare(a.training_date)||(Number(b.trail_number)||0)-(Number(a.trail_number)||0)||String(a.id||'').localeCompare(String(b.id||'')));
+}
+function v851ProgressHistory(parent,rows){
+ const {months,undated}=v851Monthly(rows);
+ const monthly=el('details',null,parent);monthly.className='v851-history';el('summary','Activité mensuelle enregistrée',monthly);
+ el('p','Seules les pistes présentes dans cette sélection sont comptées. Distance et durée ne mesurent pas la compétence du binôme.',monthly).className='v742-caption';
+ if(undated)el('p',undated+' piste(s) sans date valide, exclue(s) de la répartition mensuelle.',monthly);
+ if(!months.length)el('p','Aucun mois daté disponible.',monthly);
+ const grid=el('div',null,monthly);grid.className='v851-months';
+ const km=n=>n===null?'—':(n/1000).toLocaleString('fr-FR',{maximumFractionDigits:2})+' km';
+ for(const m of months){
+  const card=el('section',null,grid);card.className='v851-month';el('strong',new Date(m.month+'-01T00:00:00Z').toLocaleDateString('fr-FR',{month:'long',year:'numeric',timeZone:'UTC'}),card);
+  const metrics=el('div',null,card);metrics.className='v851-month-metrics';
+  for(const [label,value,count] of [['Pistes',m.tracks,null],['Distance',km(m.distance),m.distanceCount],['Durée',v82Duration(m.duration),m.durationCount]]){
+   const part=el('div',null,metrics);el('small',label,part);el('strong',String(value),part);if(count!==null&&count!==m.tracks)el('small',count+'/'+m.tracks+' renseignées',part);
+  }
+ }
+ const ids=new Set(rows.map(r=>r.dog_id).filter(Boolean));
+ const history=el('details',null,parent);history.className='v851-history';el('summary','Objectifs et retours au fil des pistes',history);
+ if(ids.size!==1||rows.some(r=>!r.dog_id)){el('p','Sélectionne un seul binôme pour consulter son historique pédagogique.',history);return;}
+ const items=v851Timeline(rows);
+ if(!items.length){el('p','Aucun objectif ou retour daté dans cette sélection.',history);return;}
+ const list=el('div',null,history);list.className='v851-timeline';let count=0,more;
+ function append(){
+  const limit=Math.min(count+10,items.length);
+  for(;count<limit;count++){const r=items[count],item=el('section',null,list);item.className='v851-timeline-item';el('strong',v742Date(r.training_date)+(r.trail_number?' · Piste '+r.trail_number:''),item);
+   if(String(r.instructor_feedback||'').trim()){el('small','Retour de l’instructeur',item);el('p',r.instructor_feedback,item);}
+   if(String(r.next_objectives||'').trim()){el('small','Objectifs suivants',item);el('p',r.next_objectives,item);}
+  }
+  if(more){if(count===items.length)more.remove();else more.textContent='Afficher '+Math.min(items.length-count,10)+' autres retours';}
+ }
+ append();if(count<items.length)more=button(history,'Afficher '+Math.min(items.length-count,10)+' autres retours',append);
+}
 function v82ProgressPanel(parent,rows,options=[],renderTrails=null){
  const shell=el('section',null,parent);shell.className='v82-progress';el('h3','Progression enregistrée',shell);
  const filters=el('div',null,shell);filters.className='v82-progress-filters';
  const dog=options.length?select(filters,'Binôme / chien',[['','Tous'],...options]):null;
  const from=field(filters,'Depuis','','date'),to=field(filters,'Jusqu’au','','date');
+ const year=Number(v82ParisToday().slice(0,4)),quick=select(filters,'Période rapide',[['','Toutes les dates'],[String(year),String(year)],[String(year-1),String(year-1)],['custom','Personnalisée']]);
+ quick.onchange=()=>{if(quick.value==='custom')return;from.value=quick.value?quick.value+'-01-01':'';to.value=quick.value?quick.value+'-12-31':'';draw();};
  const body=el('div',null,shell);
  function draw(){
   body.replaceChildren();if(from.value&&to.value&&from.value>to.value){el('p','Période invalide.',body);return;}
@@ -34,9 +81,10 @@ function v82ProgressPanel(parent,rows,options=[],renderTrails=null){
   if(stats.last?.training_date)v743Line(body,'Dernière piste',v742Date(stats.last.training_date));
   if(stats.feedback)v743Line(body,'Dernier retour ('+v742Date(stats.feedback.training_date)+')',stats.feedback.instructor_feedback);
   if(stats.goal){const next=el('div',null,body);next.className='v82-next-goal';el('strong','Prochains objectifs',next);el('p',stats.goal.next_objectives,next);if(stats.goal.training_date)el('small','Renseignés le '+v742Date(stats.goal.training_date),next);}
+  v851ProgressHistory(body,selected);
   if(renderTrails)v824TrailList(body,selected,renderTrails);
  }
- if(dog)dog.onchange=draw;from.onchange=to.onchange=draw;draw();
+ if(dog)dog.onchange=draw;from.onchange=to.onchange=()=>{quick.value='custom';draw();};draw();
 }
 async function v82PersonalTraining(c,s,g,ids){
  const uid=session?.user?.id;const result=await api('rpc/get_my_training_v82','POST',{p_space_id:s.id});
