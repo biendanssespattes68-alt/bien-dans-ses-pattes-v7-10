@@ -21,6 +21,7 @@ await page.getByText('Évaluations et suivi des compétences BDSP',{exact:true})
 await page.getByLabel('Nom du candidat').fill('Candidat fictif');await page.getByLabel('Début du parcours').fill('2026-09-01');
 await page.getByRole('button',{name:'Créer le dossier de formation'}).click();await page.getByRole('heading',{name:'Candidat fictif · Traceur'}).waitFor();
 await page.getByText('Nouvelle observation',{exact:true}).click();assert.equal(await page.locator('[data-v849-grid] select').count(),10);
+assert.equal(await page.locator('.v852-pilot').count(),0);
 assert.equal(await page.locator('option[value=validated]').evaluate(o=>o.disabled),true);
 assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);
 await page.getByLabel('Théorie',{exact:true}).selectOption('A');await page.getByLabel('Séances réalisées (0 à 10)').fill('10');
@@ -48,7 +49,22 @@ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=inner
 assert.equal(await page.evaluate(()=>db.assessments.length),2);
 
 await page.getByLabel('Parcours',{exact:true}).selectOption('instructeur');await page.getByLabel('Nom du candidat').fill('Instructeur fictif');await page.getByLabel('Début du parcours').fill(await page.evaluate(()=>v849Today()));await page.getByRole('button',{name:'Créer le dossier de formation'}).click();await page.getByRole('heading',{name:'Instructeur fictif · Instructeur'}).waitFor();
-await page.getByText('Nouvelle observation',{exact:true}).click();assert.equal(await page.locator('[data-v849-grid] select').count(),19);await page.getByLabel('Parcours d’au moins deux mois terminé').check();await page.getByLabel('Théorie',{exact:true}).selectOption('A');for(const s of await page.locator('[data-v849-grid] select').all())await s.selectOption('A');assert.equal(await page.locator('option[value=validated]').evaluate(o=>o.disabled),true);
+await page.getByText('Nouvelle observation',{exact:true}).click();assert.equal(await page.locator('[data-v849-grid] select').count(),19);
+await page.getByText('Fiche guidée · épreuve intégrée instructeur (pilote)',{exact:true}).click();
+await page.getByLabel('Étape pédagogique du pilote').selectOption('s1');
+await page.getByLabel('Éléments factuels ou prévus',{exact:true}).fill('Observation pilote fictive');
+await page.getByLabel('Étape pédagogique du pilote').selectOption('bilan');
+assert.equal(await page.getByLabel('Étape pédagogique du pilote').inputValue(),'s1');
+await page.getByLabel('Faits observés / preuves').fill('Note précédente');
+await page.getByLabel('Adaptation et suite',{exact:true}).fill('Consolidation fictive');
+await page.getByRole('button',{name:'Reporter dans la nouvelle observation'}).click();
+assert.match(await page.getByLabel('Faits observés / preuves').inputValue(),/Note précédente[\s\S]*Observation pilote fictive/);
+assert.match(await page.getByLabel('Remédiation et prochaine situation').inputValue(),/Consolidation fictive/);
+assert.equal(await page.getByLabel('Éléments factuels ou prévus',{exact:true}).inputValue(),'');
+assert.equal(await page.evaluate(()=>db.assessments.length),2);
+assert.equal(await page.locator('option[value=validated]').evaluate(o=>o.disabled),true);
+assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);
+await page.getByLabel('Parcours d’au moins deux mois terminé').check();await page.getByLabel('Théorie',{exact:true}).selectOption('A');for(const s of await page.locator('[data-v849-grid] select').all())await s.selectOption('A');assert.equal(await page.locator('option[value=validated]').evaluate(o=>o.disabled),true);
 await page.evaluate(()=>{permitted=false;document.querySelector('main').replaceChildren();v849Mount(document.querySelector('main'),space,()=>true)});assert.equal(await page.locator('.v849-panel').count(),0);
 assert.deepEqual(errors,[]);console.log('PASS browser: traceur, instructor, critical gate, date gate, history, mobile, owner visibility');
 }finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});

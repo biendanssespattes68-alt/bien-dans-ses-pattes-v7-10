@@ -1,0 +1,23 @@
+name: V8.52 regression
+on:
+  push:
+    branches: [v8-52-epreuve-pilote-instructeur]
+permissions:
+  contents: read
+jobs:
+  pilote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --check evaluations-v849.js
+      - run: node tests/v850_progression_test.cjs
+      - run: node tests/v851_progression_test.cjs
+      - run: node tests/v852_pilot_test.cjs
+      - run: npm install --no-save --ignore-scripts playwright@1.62.1
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: node tests/v849_browser_test.cjs
+      - run: node tests/v851_browser_test.cjs
+      - run: node tests/v852_real_layout_test.cjs

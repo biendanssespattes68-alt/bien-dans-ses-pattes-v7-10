@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const context=vm.createContext({});vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../evaluations-v849.js'),'utf8'),context);
+const result=expr=>JSON.parse(JSON.stringify(vm.runInContext(expr,context)));
+assert.throws(()=>result("v852PilotNotes('constructor',['x','',''],'','')"));
+assert.throws(()=>result("v852PilotNotes('initial',['','',''],'','')"));
+assert.throws(()=>result("v852PilotNotes('initial',['x','',''],'z'.repeat(3000),'')"));
+assert.throws(()=>result("v852PilotNotes('initial',['x','','suite'],'ancien','z'.repeat(2000))"));
+const r=result("v852PilotNotes('s1',['  Fait fictif  ',' Hypothèse ',' Suite '],'Ancien fait','Ancienne suite')");
+assert.match(r.evidence,/^Ancien fait\n\nÉpreuve intégrée BDSP \(pilote\) · Séance 1/);assert.match(r.evidence,/Fait fictif\nJustification \/ hypothèses : Hypothèse$/);assert.match(r.steps,/^Ancienne suite\n\n.*\nAdaptation \/ suite : Suite$/);
+const only=result("v852PilotNotes('bilan',['','','Suite'],'Ancien','')");assert.equal(only.evidence,'Ancien');assert.match(only.steps,/Suite$/);
+console.log('PASS pilot: optional, preserves existing notes, no automatic evidence, exact limits, rejects invalid phase');
