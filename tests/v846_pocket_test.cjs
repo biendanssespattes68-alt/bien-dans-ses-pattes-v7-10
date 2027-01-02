@@ -6,6 +6,10 @@ const ctx=vm.createContext({Date,Map,Set,URL,Blob,File,TextEncoder,TextDecoder,U
 for(const f of ['references-v812.js','ami-dossier-v832.js','pocket-v846.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',f),'utf8'),ctx,{filename:f});
 const run=code=>vm.runInContext(code,ctx);
 (async()=>{
+ assert.equal(run('v848CoverCourse(key)'),'Formation traceur en mantrailing');
+ assert.equal(run("v848CoverCourse('formation')"),null);
+ assert.equal(run("v848CoverCourse(key.replace('traceur','certifiant'))"),null);
+ assert.equal(run("v848CoverCourse(key+'../')"),null);
  assert.ok(run('v846Scope(space)'));await run('v846Prepare(space,doc,row,()=>true)');assert.equal(run('v846Files.size'),1);
  assert.deepEqual(Buffer.from(await run('v846Files.get(key).file.arrayBuffer()')),pdf);assert.equal(calls,1);
  await run('v846Prepare(space,doc,row,()=>true)');assert.equal(calls,1);
