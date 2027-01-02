@@ -30,6 +30,23 @@ await page.locator('[data-v849-grid] select').nth(1).selectOption('NO');assert.e
 await page.locator('[data-v849-grid] select').nth(1).selectOption('A');await page.getByLabel('Décision interne').selectOption('validated');
 page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Enregistrer l’observation'}).click();await page.getByText('Observation enregistrée.',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>db.assessments.length),1);
 await page.getByText(/10\/10 acquis · Validé/).click();await page.getByText('Faits : Observation fictive documentée.').waitFor();
+await page.getByText('Progression dans le temps',{exact:true}).click();
+await page.getByText('Une deuxième observation est nécessaire pour comparer.',{exact:true}).waitFor();
+await page.evaluate(()=>{const a=db.assessments[0];db.assessments.push({...a,id:id(50),ratings:['A','NO','A','A','A','NA','A','A','A','A'],decision:'consolidation'});});
+await page.getByRole('button',{name:'Actualiser les dossiers'}).click();
+await page.getByText('Progression dans le temps',{exact:true}).click();
+await page.getByText(/Acquis observés : 10\/10 → 8\/10/).waitFor();
+assert.equal(await page.locator('.v850-criterion').count(),10);
+await page.getByLabel('Afficher',{exact:true}).selectOption('critical');
+assert.equal(await page.locator('.v850-criterion').count(),3);
+await page.getByLabel('Afficher',{exact:true}).selectOption('unobserved');
+assert.equal(await page.locator('.v850-criterion').count(),1);
+assert.ok((await page.locator('.v850-criterion').textContent()).includes('Non observé à la dernière date'));
+await page.getByLabel('Afficher',{exact:true}).selectOption('recheck');
+assert.equal(await page.locator('.v850-criterion').count(),1);
+assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);
+assert.equal(await page.evaluate(()=>db.assessments.length),2);
+
 await page.getByLabel('Parcours',{exact:true}).selectOption('instructeur');await page.getByLabel('Nom du candidat').fill('Instructeur fictif');await page.getByLabel('Début du parcours').fill(await page.evaluate(()=>v849Today()));await page.getByRole('button',{name:'Créer le dossier de formation'}).click();await page.getByRole('heading',{name:'Instructeur fictif · Instructeur'}).waitFor();
 await page.getByText('Nouvelle observation',{exact:true}).click();assert.equal(await page.locator('[data-v849-grid] select').count(),19);await page.getByLabel('Parcours d’au moins deux mois terminé').check();await page.getByLabel('Théorie',{exact:true}).selectOption('A');for(const s of await page.locator('[data-v849-grid] select').all())await s.selectOption('A');assert.equal(await page.locator('option[value=validated]').evaluate(o=>o.disabled),true);
 await page.evaluate(()=>{permitted=false;document.querySelector('main').replaceChildren();v849Mount(document.querySelector('main'),space,()=>true)});assert.equal(await page.locator('.v849-panel').count(),0);
