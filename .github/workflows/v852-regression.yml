@@ -20,3 +20,4 @@ jobs:
       - run: npx --no-install playwright install --with-deps chromium
       - run: node tests/v849_browser_test.cjs
       - run: node tests/v851_browser_test.cjs
+      - run: node tests/v852_real_layout_test.cjs
