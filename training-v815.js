@@ -126,7 +126,7 @@ async function v815Library(c,s,g){
   else el('p',source?(v826ProgramUrls.has(source)?'Programme publié sur ton site ; le manuel complet peut être ajouté séparément.':'Ouvre la source originale. Importe le PDF pour l’impression et le partage directs.'):'Dépôt PDF à terminer.',article).className='v742-caption';
   const actions=el('div',null,article);actions.className='v812-actions';const info=el('p','',article);info.setAttribute('role','status');const shareBox=el('div',null,article);
   const progress=(a,b)=>progressText(info,'Chargement sécurisé… '+a+'/'+b);
-  async function get(row){return v812File(s,row,live,progress);}
+  async function get(row){return v846Cached(s,row,live)||v812File(s,row,live,progress);}
   async function open(row,print){
    const popup=window.open('about:blank','_blank');if(popup){popup.opener=null;popup.document.title='Chargement du PDF';popup.document.body.textContent='Chargement sécurisé du PDF…';}
    try{const f=await get(row);if(popup&&!popup.closed){const url=URL.createObjectURL(f);popup.location.href=url;setTimeout(()=>URL.revokeObjectURL(url),120000);progressText(info,print?'Utilise Imprimer dans le lecteur PDF (ou Ctrl+P).':'PDF original ouvert.');}else{v812SaveFile(f);progressText(info,'PDF téléchargé, prêt à ouvrir ou imprimer.');}}
