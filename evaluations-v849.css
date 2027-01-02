@@ -10,3 +10,16 @@
 @media(min-width:850px) {
  .v849-panel [data-v849-grid] { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 1.5rem; }
 }
+
+/* V8.50: compact accessible longitudinal view; no color-only labels. */
+.v850-longitudinal .v850-summary { font-weight:600; }
+.v850-critical { border-inline-start:3px solid currentColor; padding-inline-start:.6rem; }
+.v850-comparison { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap:.65rem; }
+.v850-criterion { border:1px solid currentColor; border-radius:.6rem; padding:.75rem; min-width:0; overflow-wrap:anywhere; }
+.v850-criterion[data-critical="true"] { border-inline-start-width:4px; }
+.v850-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.35rem; margin:.5rem 0; }
+.v850-pair div { padding:.35rem; border:1px solid currentColor; border-radius:.3rem; min-width:0; }
+.v850-pair small,.v850-pair span { display:block; }
+.v850-pair span { font-weight:600; }
+.v850-pair [data-rating="A"] { border-width:2px; }
+.v850-pair [data-rating="NO"] { border-style:dashed; }

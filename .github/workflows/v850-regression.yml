@@ -1,0 +1,19 @@
+name: V8.50 regression
+on:
+  push:
+    branches: [v8-50-suivi-longitudinal]
+permissions:
+  contents: read
+jobs:
+  observations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --check evaluations-v849.js
+      - run: node tests/v850_progression_test.cjs
+      - run: npm install --no-save --ignore-scripts playwright@1.62.1
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: node tests/v849_browser_test.cjs
