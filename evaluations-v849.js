@@ -30,6 +30,7 @@ function v849Check(candidate,data){
  return stats;
 }
 function v849AssessmentOk(r,s,c){try{return r&&r.space_id===s.id&&r.candidate_id===c.id&&r.course===c.course&&v743ValidId(r.id)&&Number.isFinite(Date.parse(r.created_at))&&!!v849Check(c,r);}catch{return false;}}
+function v849Select(parent,label,items){const control=select(parent,label,items);control.setAttribute('aria-label',label);return control;}
 function v849Mount(parent,s,live){
  if(!v849CanUse(s))return;const panel=el('details',null,parent);panel.className='card v849-panel';el('summary','Évaluations et suivi des compétences BDSP',panel);
  const body=el('div',null,panel);el('p','Suivi interne des formations traceur et instructeur. Aucun examen AMI ni forfait modifié. Les observations sont privées et restent historisées.',body);
@@ -38,7 +39,7 @@ function v849Mount(parent,s,live){
  const guard=()=>live()&&panel.isConnected&&panel.open&&v849CanUse(s);
  let candidates=[],selection='',serial=0;
  function safe(){if(!guard())throw Error('Contexte non autorisé.');}
- const scope='space_id=eq.'+v743Id(s.id),course=select(form,'Parcours',[['traceur','Traceur'],['instructeur','Instructeur']]),name=field(form,'Nom du candidat'),start=field(form,'Début du parcours',v849Today(),'date');name.maxLength=120;start.max=v849Today();
+ const scope='space_id=eq.'+v743Id(s.id),course=v849Select(form,'Parcours',[['traceur','Traceur'],['instructeur','Instructeur']]),name=field(form,'Nom du candidat'),start=field(form,'Début du parcours',v849Today(),'date');name.maxLength=120;start.max=v849Today();
  let candidateDraft=crypto.randomUUID();
  button(form,'Créer le dossier de formation',async()=>{
   safe();const data={id:candidateDraft,space_id:s.id,course:course.value,candidate_name:name.value.trim(),started_on:start.value};
@@ -47,7 +48,7 @@ function v849Mount(parent,s,live){
   if(!guard())return;if(!Array.isArray(rows)||rows.length!==1||!v849CandidateOk(rows[0],s)||rows[0].id!==data.id)throw Error('Création non confirmée. Actualise avant de réessayer.');
   name.value='';candidateDraft=crypto.randomUUID();selection=rows[0].id;await reload();status.textContent='Dossier créé.';
  });
- const choose=select(list,'Dossier de formation',[['','Choisir un candidat']]);
+ const choose=v849Select(list,'Dossier de formation',[['','Choisir un candidat']]);
  button(list,'Actualiser les dossiers',reload);
  choose.onchange=()=>{selection=choose.value;void open().catch(e=>{if(guard())status.textContent=e.message;});};
  async function reload(){safe();const n=++serial;editor.replaceChildren();status.textContent='Chargement des dossiers…';
@@ -64,13 +65,13 @@ function v849Mount(parent,s,live){
   const recent=rows[0];if(recent){const stats=v849Stats(c.course,recent.ratings);el('p','Dernière observation : '+recent.observed_on+' · '+stats.acquired+'/'+stats.total+' acquis · '+stats.critical+' critère(s) critique(s) à revoir · '+v849Decisions.find(x=>x[0]===recent.decision)[1],editor);}
   else el('p','Aucune évaluation enregistrée.',editor);
   const draft=el('details',null,editor);el('summary','Nouvelle observation',draft);const date=field(draft,'Date d’observation',v849Today(),'date');date.min=c.started_on;date.max=v849Today();
-  const theory=select(draft,'Théorie',v849Levels);
+  const theory=v849Select(draft,'Théorie',v849Levels);
   let count,minimum;if(c.course==='traceur'){count=field(draft,'Séances réalisées (0 à 10)','0','number');count.min=0;count.max=10;count.step=1;}else{minimum=field(draft,'Parcours d’au moins deux mois terminé','','checkbox');}
   const grid=el('div',null,draft);grid.dataset.v849Grid='';
-  const ratings=v849Criteria[c.course].map(([label,critical],i)=>select(grid,(i+1)+'. '+label+(critical?' · Critique':''),v849Levels));
+  const ratings=v849Criteria[c.course].map(([label,critical],i)=>v849Select(grid,(i+1)+'. '+label+(critical?' · Critique':''),v849Levels));
   const evidence=el('textarea',null,el('label','Faits observés / preuves',draft));evidence.maxLength=3000;
   const next=el('textarea',null,el('label','Remédiation et prochaine situation',draft));next.maxLength=2000;
-  const decision=select(draft,'Décision interne',v849Decisions);const summary=el('p','',draft);summary.setAttribute('role','status');
+  const decision=v849Select(draft,'Décision interne',v849Decisions);const summary=el('p','',draft);summary.setAttribute('role','status');
   const make=()=>{const completed=c.course==='traceur'?(count.value===''?NaN:Number(count.value)):null;return {observed_on:date.value,theory:theory.value,ratings:ratings.map(r=>r.value),evidence:evidence.value.trim(),next_steps:next.value.trim(),sessions_completed:completed,minimum_complete:c.course==='traceur'?completed===10:minimum.checked,decision:decision.value};};
   const paint=()=>{const d=make(),stats=v849Stats(c.course,d.ratings);const valid=stats.acquired===stats.total&&d.theory==='A'&&d.minimum_complete&&(c.course==='traceur'||d.observed_on>=v849MinDate(c.started_on));decision.options[2].disabled=!valid;if(!valid&&decision.value==='validated')decision.value='consolidation';summary.textContent=stats.acquired+'/'+stats.total+' acquis · '+stats.critical+' critique(s) à revoir. '+(valid?'Validation interne possible, décision du responsable.':'Validation interne non disponible.');};draft.addEventListener('change',paint);paint();
   const id=crypto.randomUUID();
