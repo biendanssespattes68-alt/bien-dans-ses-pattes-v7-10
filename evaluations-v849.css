@@ -23,3 +23,8 @@
 .v850-pair span { font-weight:600; }
 .v850-pair [data-rating="A"] { border-width:2px; }
 .v850-pair [data-rating="NO"] { border-style:dashed; }
+
+.v852-pilot { margin-block:.85rem; padding:.75rem!important; border:1px solid currentColor!important; border-radius:.6rem; }
+.v852-pilot summary { font-weight:600; }
+.v852-pilot textarea { min-height:5rem; }
+.v852-pilot button { white-space:normal; }
