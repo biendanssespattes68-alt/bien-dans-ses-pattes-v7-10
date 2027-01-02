@@ -90,6 +90,51 @@ function v850Longitudinal(parent,c,rows,guard){
  }
  baseline.addEventListener('change',paint);filter.addEventListener('change',paint);paint();
 }
+// V8.52: optional pilot worksheet, not a new AMI examination or validation gate.
+// Only typed notes are transferred. No automatic rating, persistence or certification.
+const v852Phases=Object.freeze({
+ initial:['Positionnement initial','Acquis et difficultés observables, attentes, état du binôme et contexte.','Hypothèses alternatives, risques, critères d’arrêt et raison de l’objectif choisi.','Objectif observable et première situation adaptée.'],
+ plan:['Plan de trois exercices','Exercices prévus sur trois dates distinctes : stabiliser, consolider, vérifier/transférer. Décrire ce qui est prévu, pas ce qui a été démontré.','Justifier les paramètres maintenus/modifiés, les risques et le plan B.','Indicateurs, règles de décision, adaptation prévue.'],
+ s1:['Séance 1 · Stabiliser','Conditions initiales, faits observés, aides, résultat et retour de supervision.','Justifier les choix et les hypothèses, sans attribuer une certitude au comportement.','Acquis à consolider et adaptation de la séance suivante.'],
+ s2:['Séance 2 · Consolider','Conditions et faits observables, aides, résultat et débriefing.','Comparer seulement des situations pertinentes ; justifier les changements.','Préparer une situation de vérification adaptée.'],
+ s3:['Séance 3 · Vérifier / transférer','Faits observés sur l’autonomie, les décisions et les limites ; retour superviseur.','Justifier le transfert et la pertinence des preuves, sans confondre vitesse et compétence.','Suite individualisée et critère à revoir.'],
+ non_reussite:['Recherche non aboutie / simulation','Décrire les faits, le contexte et les aides ; préciser si situation réelle, vidéo autorisée ou simulation.','Présenter plusieurs hypothèses et écouter les difficultés sans culpabiliser.','Situation accessible de consolidation, sécurité et preuve à rechercher.'],
+ bilan:['Bilan pédagogique','Observations datées, acquis réellement démontrés, difficultés et niveau d’aide ; retours du superviseur.','Justifier la progression, les adaptations et les limites des comparaisons.','Prochaine étape, preuves manquantes et critères critiques à reconfirmer.']
+});
+function v852PilotNotes(phase,fields,oldEvidence,oldNext){
+ const p=v852Phases[phase];
+ if(!Object.hasOwn(v852Phases,phase)||!p||!Array.isArray(fields)||fields.length!==3||fields.some(x=>typeof x!=='string')||typeof oldEvidence!=='string'||typeof oldNext!=='string')throw Error('Fiche pilote incohérente.');
+ const [facts,reason,next]=fields.map(x=>x.trim());
+ if(!facts&&!reason&&!next)throw Error('Rédige au moins un élément avant le report.');
+ const prefix='Épreuve intégrée BDSP (pilote) · '+p[0];
+ const lines=[facts&&'Éléments factuels / prévus : '+facts,reason&&'Justification / hypothèses : '+reason].filter(Boolean);
+ const append=(a,b)=>a&&b?a+'\n\n'+b:a||b;
+ const evidence=append(oldEvidence,lines.length?[prefix,...lines].join('\n'):'');
+ const steps=append(oldNext,next?prefix+'\nAdaptation / suite : '+next:'');
+ if(evidence.length>3000||steps.length>2000)throw Error('Le report dépasserait la limite des champs. Raccourcis les notes ; aucun texte n’a été modifié.');
+ return {evidence,steps};
+}
+function v852Pilot(parent,evidence,next,guard){
+ const box=el('details',null,parent);box.className='v852-pilot';
+ el('summary','Fiche guidée · épreuve intégrée instructeur (pilote)',box);
+ el('p','Facultative, complémentaire au référentiel C1 à C8. Le support BDSP 08 est disponible dans Mes formations. Ne change ni les conditions de validation interne ni les examens AMI.',box);
+ const phase=v849Select(box,'Étape pédagogique du pilote',Object.entries(v852Phases).map(([v,p])=>[v,p[0]]));
+ const prompts=el('div',null,box);
+ const editors=['Éléments factuels ou prévus','Justification et hypothèses','Adaptation et suite'].map(label=>{
+  const l=el('label',label,box),t=el('textarea',null,l);t.setAttribute('aria-label',label);t.maxLength=1600;return t;
+ });
+ function paint(){prompts.replaceChildren();const p=v852Phases[phase.value];if(!p)return;for(let i=1;i<=3;i++){el('p',p[i],prompts);editors[i-1].placeholder=p[i];}}
+ const status=el('p','',box);status.setAttribute('role','status');
+ let activePhase=phase.value;
+ phase.onchange=()=>{if(editors.some(t=>t.value.trim())){phase.value=activePhase;status.textContent='Reporte ou efface les éléments saisis avant de changer d’étape.';return;}activePhase=phase.value;status.textContent='';paint();};paint();
+ button(box,'Reporter dans la nouvelle observation',()=>{
+  if(!guard()||!box.isConnected)throw Error('Contexte non autorisé.');
+  const result=v852PilotNotes(phase.value,editors.map(t=>t.value),evidence.value,next.value);
+  evidence.value=result.evidence;next.value=result.steps;
+  for(const t of editors)t.value='';
+  status.textContent='Éléments ajoutés sans effacer les notes existantes. Vérifie les champs et enregistre la nouvelle observation si nécessaire.';
+ });
+}
 function v849Mount(parent,s,live){
  if(!v849CanUse(s))return;const panel=el('details',null,parent);panel.className='card v849-panel';el('summary','Évaluations et suivi des compétences BDSP',panel);
  const body=el('div',null,panel);el('p','Suivi interne des formations traceur et instructeur. Aucun examen AMI ni forfait modifié. Les observations sont privées et restent historisées.',body);
@@ -131,6 +176,7 @@ function v849Mount(parent,s,live){
   const ratings=v849Criteria[c.course].map(([label,critical],i)=>v849Select(grid,(i+1)+'. '+label+(critical?' · Critique':''),v849Levels));
   const evidence=el('textarea',null,el('label','Faits observés / preuves',draft));evidence.maxLength=3000;
   const next=el('textarea',null,el('label','Remédiation et prochaine situation',draft));next.maxLength=2000;
+  if(c.course==='instructeur')v852Pilot(draft,evidence,next,()=>guard()&&n===serial);
   const decision=v849Select(draft,'Décision interne',v849Decisions);const summary=el('p','',draft);summary.setAttribute('role','status');
   const make=()=>{const completed=c.course==='traceur'?(count.value===''?NaN:Number(count.value)):null;return {observed_on:date.value,theory:theory.value,ratings:ratings.map(r=>r.value),evidence:evidence.value.trim(),next_steps:next.value.trim(),sessions_completed:completed,minimum_complete:c.course==='traceur'?completed===10:minimum.checked,decision:decision.value};};
   const paint=()=>{const d=make(),stats=v849Stats(c.course,d.ratings);const valid=stats.acquired===stats.total&&d.theory==='A'&&d.minimum_complete&&(c.course==='traceur'||d.observed_on>=v849MinDate(c.started_on));decision.options[2].disabled=!valid;if(!valid&&decision.value==='validated')decision.value='consolidation';summary.textContent=stats.acquired+'/'+stats.total+' acquis · '+stats.critical+' critique(s) à revoir. '+(valid?'Validation interne possible, décision du responsable.':'Validation interne non disponible.');};draft.addEventListener('change',paint);paint();
