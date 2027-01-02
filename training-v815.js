@@ -52,6 +52,7 @@ async function v815Library(c,s,g){
  const uid=session.user.id,live=()=>v743Live(s,g,uid)&&v815CanUse(s)&&current===v815Module&&c.isConnected;
  const intro=el('div',null,c);intro.className='v812-intro';el('strong','Centre de formation · Bien dans ses pattes',intro);
  el('p','Tes supports originaux, programmes, évaluations et modèles, réservés à ton compte administrateur. Les référentiels AMI restent séparés.',intro);
+ v849Mount(c,s,live);
  const pocket=v846Mount(c,s,live);
  const toolbar=el('div',null,c);toolbar.className='v846-toolbar card';
  const query=field(toolbar,'Rechercher un support pédagogique','','search'),courseFilter=select(toolbar,'Parcours',[['all','Tous les parcours'],...v815Courses.map(x=>[x[0],x[1]])]);
@@ -158,3 +159,4 @@ async function v815Library(c,s,g){
  }
  button(c,'Actualiser les documents',reload);await reload();
 }
+
