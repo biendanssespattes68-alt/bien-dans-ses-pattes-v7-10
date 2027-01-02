@@ -68,7 +68,10 @@ const gpx=Buffer.from('<?xml version="1.0"?><gpx xmlns="http://www.topografix.co
  const [offlineZip]=await Promise.all([page.waitForEvent('download'),pocket.getByRole('button',{name:'Télécharger la pochette ZIP'}).click()]);assert.match(offlineZip.suggestedFilename(),/^Pochette-terrain-BDSP-\d{4}-\d{2}-\d{2}\.zip$/);const zipBytes=fs.readFileSync(await offlineZip.path());assert.equal(zipBytes.readUInt32LE(0),0x04034b50);assert.ok(zipBytes.includes(pdf));
  await page.context().setOffline(false);
  await nav.getByRole('button',{name:'Mode terrain',exact:true}).click();await content.locator('#v846-pocket summary').click();await content.locator('#v846-pocket').getByText('Guide fictif',{exact:true}).waitFor();assert.equal(await content.locator('#v846-pocket').getByRole('button',{name:'Accéder à Mes formations'}).isVisible(),true);
- await page.context().setOffline(true);const [fieldPdf]=await Promise.all([page.waitForEvent('download'),content.locator('#v846-pocket').getByRole('button',{name:'Télécharger ce PDF',exact:true}).click()]);assert.ok(fs.readFileSync(await fieldPdf.path()).equals(pdf));await page.context().setOffline(false);
+ await page.context().setOffline(true);
+ const [offlineCover]=await Promise.all([page.waitForEvent('popup'),content.locator('#v846-pocket').getByRole('button',{name:'Page de garde BDSP',exact:true}).click()]);
+ await offlineCover.waitForFunction(()=>document.querySelector('img')?.naturalWidth>0);assert.equal(await offlineCover.getByRole('heading',{name:'Guide fictif',exact:true}).count(),1);await offlineCover.close();
+ const [fieldPdf]=await Promise.all([page.waitForEvent('download'),content.locator('#v846-pocket').getByRole('button',{name:'Télécharger ce PDF',exact:true}).click()]);assert.ok(fs.readFileSync(await fieldPdf.path()).equals(pdf));await page.context().setOffline(false);
  await nav.getByRole('button',{name:'Mes formations',exact:true}).click();await traceur.getByText('PDF disponible',{exact:true}).waitFor();await traceur.getByRole('button',{name:'Ajouter à la pochette terrain',exact:true}).click();
  assert.equal(await page.evaluate(()=>v846Files.size),1);
  db.versions.push({id:id(18),space_id:space,doc_key:'formation',file_name:'AMI-fictif.pdf',size_bytes:pdf.length,sha256:crypto.createHash('sha256').update(pdf).digest('hex'),chunk_count:1,published:true,published_at:time,created_at:time});
