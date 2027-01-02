@@ -145,7 +145,7 @@ async function v815Library(c,s,g){
     }else{v812SaveFile(f);progressText(info,'PDF téléchargé : joins-le à ton e-mail ou message.');}
    });
   }
-  if(r){pdfActions(actions,r);button(actions,'Ajouter à la pochette terrain',async()=>{try{await v846Prepare(s,d,r,live,progress);if(live()){pocket.refresh();progressText(info,'PDF vérifié, prêt pour la pochette terrain.');}}catch(e){progressText(info,e.message);throw e;}});}
+  if(r){pdfActions(actions,r);if(v848CoverCourse(r.doc_key))button(actions,'Page de garde BDSP',()=>v848Cover(s,d.title,r,live));button(actions,'Ajouter à la pochette terrain',async()=>{try{await v846Prepare(s,d,r,live,progress);if(live()){pocket.refresh();progressText(info,'PDF vérifié, prêt pour la pochette terrain.');}}catch(e){progressText(info,e.message);throw e;}});}
   if(source)v815Link(actions,v826ProgramUrls.has(source)?'Consulter le programme BDSP':source.includes('www.canva.com/')?'Ouvrir la source Canva':'Ouvrir la source Google',source);
   const deposit=el('details',null,article);el('summary',r?'Déposer une nouvelle version':'Importer le PDF original',deposit);
   const file=el('input',null,el('label','PDF (20 Mo maximum)',deposit));file.type='file';file.accept='application/pdf,.pdf';
