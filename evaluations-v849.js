@@ -31,6 +31,65 @@ function v849Check(candidate,data){
 }
 function v849AssessmentOk(r,s,c){try{return r&&r.space_id===s.id&&r.candidate_id===c.id&&r.course===c.course&&v743ValidId(r.id)&&Number.isFinite(Date.parse(r.created_at))&&!!v849Check(c,r);}catch{return false;}}
 function v849Select(parent,label,items){const control=select(parent,label,items);control.setAttribute('aria-label',label);return control;}
+// V8.50: comparison is a read-only view over the same validated, scoped observations.
+// NO is missing evidence, not a lower competence score.
+function v850Comparison(course,before,after){
+ v849Stats(course,before);v849Stats(course,after);
+ return v849Criteria[course].map(([label,critical],i)=>{
+  const previous=before[i],current=after[i];
+  let change;
+  if(current==='NO')change='Non observé à la dernière date';
+  else if(previous==='NO')change='Observé à la dernière date, pas au point de comparaison';
+  else if(previous==='A'&&current==='A')change='Acquis aux deux dates';
+  else if(current==='A')change='Acquis à la dernière date';
+  else if(previous==='A')change='Acquis antérieur à reconfirmer';
+  else if(previous===current)change='Même appréciation';
+  else change='Appréciation différente';
+  return {label,critical:!!critical,previous,current,change};
+ });
+}
+function v850Longitudinal(parent,c,rows,guard){
+ if(!rows.length)return;
+ const box=el('details',null,parent);box.className='v850-longitudinal';
+ el('summary','Progression dans le temps',box);
+ el('p','Comparaison d’observations enregistrées, sans note globale ni validation automatique. « Non observé » ne signifie pas « non acquis ».',box);
+ if(rows.length<2){el('p','Une deuxième observation est nécessaire pour comparer.',box);return;}
+ const current=rows[0],choices=rows.slice(1);
+ const label=r=>r.observed_on+' · saisie '+new Date(r.created_at).toLocaleString('fr-FR',{timeZone:'Europe/Paris'})+' · '+v849Stats(c.course,r.ratings).acquired+'/'+v849Criteria[c.course].length+' acquis';
+ const baseline=v849Select(box,'Comparer à',choices.map(r=>[r.id,label(r)]));baseline.value=choices[choices.length-1].id;
+ el('p','Dernière observation : '+label(current),box);
+ const summary=el('p','',box);summary.className='v850-summary';summary.setAttribute('role','status');
+ const criticalNotice=el('p','',box);criticalNotice.className='v850-critical';
+ const grid=el('div',null,box);grid.className='v850-comparison';
+ const empty=el('p','',box);
+ const filter=v849Select(box,'Afficher',[['all','Toutes les compétences'],['critical','Critères critiques'],['recheck','Acquis antérieurs à reconfirmer'],['unobserved','Non observés à la dernière date']]);
+ // Keep filters before the results in reading and keyboard order.
+ box.insertBefore(filter.parentElement,grid);
+ const rating=k=>v849Levels.find(x=>x[0]===k)[1];
+ function paint(){
+  if(!guard()||!box.isConnected)return;
+  grid.replaceChildren();
+  const old=choices.find(r=>r.id===baseline.value);
+  if(!old){summary.textContent='Observation de comparaison indisponible.';criticalNotice.textContent='';empty.textContent='';return;}
+  const result=v850Comparison(c.course,old.ratings,current.ratings);
+  const a=v849Stats(c.course,old.ratings),b=v849Stats(c.course,current.ratings);
+  const both=result.filter(r=>r.previous==='A'&&r.current==='A').length;
+  summary.textContent='Acquis observés : '+a.acquired+'/'+a.total+' → '+b.acquired+'/'+b.total+' · '+both+' acquis aux deux dates. Théorie : '+rating(old.theory)+' → '+rating(current.theory)+'.';
+  criticalNotice.textContent=b.critical?b.critical+' critère(s) critique(s) non acquis ou non observés à la dernière date.':'Tous les critères critiques sont indiqués acquis à la dernière date.';
+  const displayed=result.filter(r=>filter.value==='all'||(filter.value==='critical'&&r.critical)||(filter.value==='recheck'&&r.previous==='A'&&r.current!=='A'&&r.current!=='NO')||(filter.value==='unobserved'&&r.current==='NO'));
+  empty.textContent=displayed.length?'':'Aucune compétence dans ce filtre.';
+  for(const r of displayed){
+   const item=el('section',null,grid);item.className='v850-criterion';item.dataset.critical=String(r.critical);
+   el('strong',r.label+(r.critical?' · Critique':''),item);
+   const pair=el('div',null,item);pair.className='v850-pair';
+   for(const [caption,value] of [['Avant',r.previous],['Dernière',r.current]]){
+    const part=el('div',null,pair);part.dataset.rating=value;el('small',caption,part);el('span',rating(value),part);
+   }
+   el('small',r.change,item);
+  }
+ }
+ baseline.addEventListener('change',paint);filter.addEventListener('change',paint);paint();
+}
 function v849Mount(parent,s,live){
  if(!v849CanUse(s))return;const panel=el('details',null,parent);panel.className='card v849-panel';el('summary','Évaluations et suivi des compétences BDSP',panel);
  const body=el('div',null,panel);el('p','Suivi interne des formations traceur et instructeur. Aucun examen AMI ni forfait modifié. Les observations sont privées et restent historisées.',body);
@@ -64,6 +123,7 @@ function v849Mount(parent,s,live){
   el('h3',c.candidate_name+' · '+v849CourseLabel(c.course),editor);
   const recent=rows[0];if(recent){const stats=v849Stats(c.course,recent.ratings);el('p','Dernière observation : '+recent.observed_on+' · '+stats.acquired+'/'+stats.total+' acquis · '+stats.critical+' critère(s) critique(s) à revoir · '+v849Decisions.find(x=>x[0]===recent.decision)[1],editor);}
   else el('p','Aucune évaluation enregistrée.',editor);
+  v850Longitudinal(editor,c,rows,()=>guard()&&n===serial);
   const draft=el('details',null,editor);el('summary','Nouvelle observation',draft);const date=field(draft,'Date d’observation',v849Today(),'date');date.min=c.started_on;date.max=v849Today();
   const theory=v849Select(draft,'Théorie',v849Levels);
   let count,minimum;if(c.course==='traceur'){count=field(draft,'Séances réalisées (0 à 10)','0','number');count.min=0;count.max=10;count.step=1;}else{minimum=field(draft,'Parcours d’au moins deux mois terminé','','checkbox');}
