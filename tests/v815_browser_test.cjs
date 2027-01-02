@@ -45,6 +45,11 @@ const gpx=Buffer.from('<?xml version="1.0"?><gpx xmlns="http://www.topografix.co
  const traceur=content.locator('.v815-course').filter({has:page.getByRole('heading',{name:'Formation traceur mantrailing',exact:true})});
  await traceur.getByText('Ajouter un document',{exact:true}).click();await traceur.getByLabel('Titre du document').fill('Guide fictif');const pdf=Buffer.from('%PDF-1.4\n%%EOF');await traceur.locator('input[type=file]').setInputFiles({name:'guide-fictif.pdf',mimeType:'application/pdf',buffer:pdf});await traceur.getByRole('button',{name:'Enregistrer le document'}).click();
  await content.getByText('Guide fictif',{exact:true}).waitFor();await traceur.getByText('PDF disponible',{exact:true}).waitFor();
+ const [cover]=await Promise.all([page.waitForEvent('popup'),traceur.getByRole('button',{name:'Page de garde BDSP',exact:true}).click()]);
+ await cover.getByRole('heading',{name:'Guide fictif',exact:true}).waitFor();await cover.waitForFunction(()=>document.querySelector('img')?.naturalWidth>0);
+ assert.equal(await cover.getByRole('img',{name:'Logo Bien dans ses pattes'}).count(),1);
+ assert.equal(await cover.getByRole('button',{name:'Imprimer / enregistrer en PDF'}).isEnabled(),true);
+ assert.match(await cover.locator('main').innerText(),/PDF original reste inchangé/);await cover.close();
  const [download]=await Promise.all([page.waitForEvent('download'),traceur.getByRole('button',{name:'Télécharger',exact:true}).click()]);assert.equal(download.suggestedFilename(),'guide-fictif.pdf');assert.equal(db.versions[0].sha256,crypto.createHash('sha256').update(pdf).digest('hex'));
  // Prepare the teaching PDF with a real, byte-verified in-memory download.
  const pocket=content.locator('#v846-pocket');
@@ -69,7 +74,7 @@ const gpx=Buffer.from('<?xml version="1.0"?><gpx xmlns="http://www.topografix.co
  db.versions.push({id:id(18),space_id:space,doc_key:'formation',file_name:'AMI-fictif.pdf',size_bytes:pdf.length,sha256:crypto.createHash('sha256').update(pdf).digest('hex'),chunk_count:1,published:true,published_at:time,created_at:time});
  await content.getByRole('button',{name:'Actualiser les documents'}).click();
  await ami.getByText('AMI-fictif.pdf',{exact:true}).waitFor();
- assert.equal(await ami.getByText('PDF disponible',{exact:true}).count(),1);
+ assert.equal(await ami.getByText('PDF disponible',{exact:true}).count(),1);assert.equal(await ami.getByRole('button',{name:'Page de garde BDSP',exact:true}).count(),0);
  assert.equal(await traceur.getByText('AMI-fictif.pdf',{exact:true}).count(),0);
 
  // Simulate GPS file received by the Android/PWA share target.
